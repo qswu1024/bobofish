@@ -7,8 +7,8 @@
 </view>
 
 <view class="page" wx:else>
-  <!-- 取餐码（堂食/自提） -->
-  <view class="pick-code" wx:if="{{o.pickupCode}}">
+  <!-- 取餐码（堂食/自提/外卖，支付后显示） -->
+  <view class="pick-code" wx:if="{{o.pickupCode && o.paid}}">
     <view class="pc-l">
       <view class="pc-t">取餐码</view>
       <view class="pc-d">商家叫号取餐，请留意播报</view>
@@ -60,9 +60,13 @@
     <view class="row total"><text>实付</text><text class="v red">{{totalText}}</text></view>
   </view>
 
-  <view class="btn-row">
+  <view class="btn-row" wx:if="{{o.paid}}">
     <view class="btn-ghost" bindtap="load">刷新状态</view>
     <view class="btn-main" bindtap="again">再来一单</view>
+  </view>
+  <view class="btn-row" wx:else>
+    <view class="btn-ghost" bindtap="load">刷新状态</view>
+    <view class="btn-main" bindtap="payNow">💰 立即支付 {{totalText}}</view>
   </view>
 </view>
 

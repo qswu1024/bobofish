@@ -19,8 +19,9 @@ Page(Object.assign({}, nav, {
         const first = o.items && o.items[0];
         return {
           no: o.no, status: o.status, type: o.type, tableNo: o.tableNo, time: o.time,
+          pickupCode: o.pickupCode || '', paid: !!o.paid,
           title: first ? first.name + ' ×' + first.qty : '订单',
-          more: (o.pickupCode ? '取餐码 ' + o.pickupCode + ((o.items || []).length > 1 ? ' · 等' + count + '件' : '') : ((o.items || []).length > 1 ? '等' + count + '件' : '')),
+          more: (o.items || []).length > 1 ? '等' + count + '件' : '',
           totalText: util.fmt(o.total || 0),
           act: o.status === '待接单' ? '接单' : (o.status === '制作中' ? (o.type === '外送' ? '开始配送' : '出餐') : (o.status === '待取餐' || o.status === '配送中') ? '完成' : '')
         };

@@ -36,6 +36,20 @@ Page({
       wx.setNavigationBarTitle({ title: '订单 ' + o.no });
     }).catch(() => this.setData({ loading: false, o: null }));
   },
+  payNow() {
+    const o = this.data.o;
+    if (!o || o.paid || this.data.paying) return;
+    this.setData({ paying: true });
+    wx.showLoading({ title: '支付中', mask: true });
+    // 与结算页一致：模拟支付环境默认微信支付；接入商户号后可在此扩展支付方式选择
+    api.call('order.pay', { no: o.no, method: '微信', balanceUse: 0 }).then(res => {
+      wx.hideLoading();
+      if (res && res.ok === false) { wx.showToast({ title: res.msg || '支付失败', icon: 'none' }); this.setData({ paying: false }); return; }
+      if (res && res.user) getApp().globalData.user = res.user;
+      wx.showToast({ title: '支付成功', icon: 'success' });
+      this.load();
+    }).catch(() => { wx.hideLoading(); wx.showToast({ title: '网络异常，请重试', icon: 'none' }); this.setData({ paying: false }); });
+  },
   again() {
     const o = this.data.o;
     if (!o) return;

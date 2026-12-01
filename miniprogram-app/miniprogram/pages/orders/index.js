@@ -17,7 +17,7 @@ Page({
           no: o.no, status: o.status, time: o.time,
           done: o.status === '已完成',
           title: first ? first.name + (first.spec ? '（' + first.spec + '）' : '') : '订单',
-          more: (o.pickupCode ? '取餐码 ' + o.pickupCode + ((o.items || []).length > 1 ? ' · 等' + count + '件' : '') : ((o.items || []).length > 1 ? '等' + count + '件' : '')),
+          more: (o.paid && o.pickupCode ? '取餐码 ' + o.pickupCode + ((o.items || []).length > 1 ? ' · 等' + count + '件' : '') : ((o.items || []).length > 1 ? '等' + count + '件' : '')),
           totalText: util.fmt(o.total || 0),
           payTotal: o.payTotal || o.total || 0
         };

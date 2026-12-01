@@ -12,6 +12,7 @@
         <text class="oc-no">{{item.no}} · {{item.type}}<text wx:if="{{item.tableNo}}"> · 桌{{item.tableNo}}</text></text>
         <text class="oc-status">{{item.status}}</text>
       </view>
+      <view class="oc-pick" wx:if="{{item.pickupCode}}">取餐码 <text class="oc-pick-n">{{item.pickupCode}}</text><text class="oc-pick-un" wx:if="{{!item.paid}}">· 待支付</text></view>
       <view class="oc-body" data-no="{{item.no}}" bindtap="detail">
         <view class="oc-name">{{item.title}} <text class="oc-more" wx:if="{{item.more}}">{{item.more}}</text></view>
         <view class="oc-time">{{item.time}}</view>

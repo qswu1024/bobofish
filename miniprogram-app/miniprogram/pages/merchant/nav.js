@@ -2,6 +2,7 @@
 // 云端模式下每个管理页 onShow 均经 guard() 触发云端管理员身份复核（openid 是否在 superman 名单）
 const config = require('../../config/index.js');
 const api = require('../../utils/api');
+const notify = require('../../utils/notify');
 
 const NAV = [
   { url: '/pages/merchant/home', name: '工作台', ico: '📊' },
@@ -47,6 +48,8 @@ module.exports = {
         }).catch(() => { adminChecked = null; });
       }
     }
+    // 新订单语音播报：每个管理页 onShow 均同步一次（有未处理订单则每1分钟连续播报两次）
+    notify.sync();
     return true;
   }
 };

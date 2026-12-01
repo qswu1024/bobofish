@@ -29,6 +29,11 @@ function moneyFloor(v) {
   const cents = Math.floor(Math.round(v * 1000) / 10);
   return cents / 100;
 }
+// 取餐码：堂食2xx/自提6xx/外卖8xx，按同类订单数递增，满100进百位（299后为300）
+function genPickupCode(type, sameTypeCount) {
+  const base = type === '堂食' ? 200 : (type === '自提' ? 600 : 800);
+  return String(base + sameTypeCount);
+}
 async function getStore() {
   const r = await db.collection(COL.store).doc('store').get().catch(() => null);
   return r ? r.data : null;
@@ -354,8 +359,9 @@ exports.main = async (event) => {
         await db.collection(COL.users).doc(u._id).update({ data: { couponList: newList } });
       }
       const no = 'A' + (1000 + await db.collection(COL.orders).count().then(r => r.total) + 1);
-      // 取餐码：堂食/自提生成4位数字码，便于商家叫号取餐（外送无）
-      const pickupCode = data.type === '外送' ? '' : String(1000 + Math.floor(Math.random() * 9000));
+      // 取餐码：堂食2xx/自提6xx/外卖8xx，按同类订单数递增，满100进百位（299后为300）
+      const sameTypeCount = await db.collection(COL.orders).where({ type: data.type }).count().then(r => r.total);
+      const pickupCode = genPickupCode(data.type, sameTypeCount);
       const order = {
         no, openid: OPENID, type: data.type, tableNo: data.tableNo || '', contact: data.contact || '', cname: data.cname || '', remark: data.remark || '',
         address, items, subtotal, couponOff, couponName, memberOff, deduct, fee, total, pickupCode,

@@ -13,3 +13,7 @@
 .oc-time { font-size: 22rpx; color: #a08d80; }
 .oc-foot { display: flex; justify-content: space-between; align-items: center; }
 .oc-total { font-size: 30rpx; color: #e23a2e; font-weight: 700; }
+/* 取餐码徽章（管理员可见全部订单，含未支付） */
+.oc-pick { margin-top: 12rpx; font-size: 22rpx; color: #a08d80; }
+.oc-pick-n { font-size: 30rpx; font-weight: 800; color: #e23a2e; margin-left: 6rpx; letter-spacing: 3rpx; }
+.oc-pick-un { color: #d98a2b; margin-left: 10rpx; }

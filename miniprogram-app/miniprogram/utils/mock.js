@@ -46,6 +46,11 @@ const SEED = {
 };
 
 const KEY = 'laxn_mock_db_v7'; // v7：演示用户会员到期日改动态生成，强制重建旧缓存
+// 取餐码：按就餐类型分号段（堂食2xx/自提6xx/外卖8xx），同类订单递增，满100自动进位（299后为300）
+function genPickupCode(type, sameTypeCount) {
+  const base = type === '堂食' ? 200 : (type === '自提' ? 600 : 800);
+  return String(base + sameTypeCount);
+}
 // 配菜条目查所属分区：优先 zone 字段，其次从规格「X元区/份」解析，最后按菜名全库反查（兼容老订单 zone=0）
 function findZone(d, it) {
   const matchName = v => (typeof v === 'string' ? v : v.name) === it.name;
@@ -235,8 +240,9 @@ function handle(action, data) {
         total = mf(Math.max(0, subtotal - couponOff - memberOff - (data.deduct || 0) + fee));
       }
       const no = 'A0' + (36 + d.orders.length + 1);
-      // 取餐码：堂食/自提生成4位数字码，便于商家叫号取餐（外送无）
-      const pickupCode = data.type === '外送' ? '' : String(1000 + Math.floor(Math.random() * 9000));
+      // 取餐码：堂食2xx/自提6xx/外卖8xx，按同类订单数递增，满100进百位（299后为300）
+      const sameType = d.orders.filter(o => o.type === data.type).length;
+      const pickupCode = genPickupCode(data.type, sameType);
       d.orders.unshift(Object.assign({}, data, { items, subtotal, couponOff, couponName, memberOff, total, no, pickupCode, status: '待接单', time: '刚刚', paid: false, payType: '', balanceUse: 0 }));
       // 外送订单自动保存地址簿（地址+联系人+电话完全相同则不重复，仅置顶）
       if (data.type === '外送' && data.address) {

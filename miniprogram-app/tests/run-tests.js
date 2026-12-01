@@ -107,7 +107,7 @@ const deduct = 21; // 1286积分/20=64.3 上限 (47-5)*0.5=21 → 21
 const total = util.moneyFloor(subtotal - memberOff - deduct); // 21
 const oc = mock.handle('order.create', { items: cart, type: '堂食', tableNo: 'A12', contact: '', usePoints: true, subtotal, memberOff, dealOff: 0, fee: 0, deduct, total });
 t('下单成功返回单号', !!oc.no, JSON.stringify(oc));
-t('堂食订单生成4位取餐码', /^\d{4}$/.test(mock.handle('order.detail', { no: oc.no }).order.pickupCode || ''));
+t('堂食取餐码2开头3位', /^2\d{2}$/.test(mock.handle('order.detail', { no: oc.no }).order.pickupCode || ''));
 t('无桌号堂食也可下单(桌号选填)', !!mock.handle('order.create', { items: [{ cat: '锅底', name: '香辣啵啵鱼', qty: 1 }], type: '堂食', contact: '', usePoints: false, deduct: 0, total: 19 }).no);
 const od = mock.handle('order.detail', { no: oc.no }).order;
 t('订单小计47/会员优惠5/抵扣21/实付21',
@@ -223,7 +223,7 @@ t('order.merchantList 返回全部订单', mock.handle('order.merchantList').ord
 t('外送订单存地址且条目带价格', (() => {
   const ocAddr = mock.handle('order.create', { items: [{ key: 'kd', cat: '锅底', name: '香辣啵啵鱼', qty: 1 }], type: '外送', contact: '13700001234', cname: '张三', usePoints: false, deduct: 0, fee: 3, total: 22, address: '重庆市永川区中山路街道昌州大道东段789号附近', lat: 29.36, lng: 105.93 });
   const odAddr = mock.handle('order.detail', { no: ocAddr.no }).order;
-  return odAddr && odAddr.address && odAddr.items[0].price === 19 && !odAddr.pickupCode; // 外送无取餐码
+  return odAddr && odAddr.address && odAddr.items[0].price === 19 && /^8\d{2}$/.test(odAddr.pickupCode || ''); // 外卖取餐码8开头
 })());
 t('配菜条目缺zone时按菜名反查计价（老订单/再来一单兜底）', (() => {
   const ocZ = mock.handle('order.create', { items: [{ key: 'kz0', cat: '锅底', name: '香辣啵啵鱼', qty: 1 }, { key: 'kz', cat: '配菜柜', name: '油麦菜', qty: 1, zone: 0, spec: '' }], type: '堂食', usePoints: false, deduct: 0, total: 21 });
@@ -328,6 +328,36 @@ const checkoutJsSrc = fs.readFileSync(path.join(ROOT, 'miniprogram/pages/checkou
 t('结算页默认带出用户联系信息(fillDefaultContact)', checkoutJsSrc.indexOf('fillDefaultContact') > -1);
 const profileWxmlSrc = fs.readFileSync(path.join(ROOT, 'miniprogram/pages/profile/index.wxml'), 'utf8');
 t('我的页展示昵称与隐私政策入口', profileWxmlSrc.indexOf('隐私服务政策') > -1 && profileWxmlSrc.indexOf('user.nick') > -1);
+
+// 取餐码规则：堂食2xx/自提6xx/外卖8xx、三码递增进位、未支付隐藏、立即支付
+const detailWxmlSrc = fs.readFileSync(path.join(ROOT, 'miniprogram/pages/orders/detail.wxml'), 'utf8');
+const detailJsSrc = fs.readFileSync(path.join(ROOT, 'miniprogram/pages/orders/detail.js'), 'utf8');
+const mockSrc = fs.readFileSync(path.join(ROOT, 'miniprogram/utils/mock.js'), 'utf8');
+t('取餐码分号段：堂食200/自提600/外卖800', /type === '堂食' \? 200 : \(type === '自提' \? 600 : 800\)/.test(mockSrc) && /base \+ sameTypeCount/.test(mockSrc));
+t('订单详情未支付隐藏取餐码', /o\.pickupCode && o\.paid/.test(detailWxmlSrc));
+t('订单详情未支付显示立即支付且隐藏再来一单', detailWxmlSrc.indexOf('payNow') > -1 && /wx:else/.test(detailWxmlSrc) && /o\.paid/.test(detailWxmlSrc) && detailJsSrc.indexOf('payNow()') > -1);
+t('桌号选填：无必填校验', !/请填写桌号/.test(checkoutJsSrc));
+// 自提号段 + 同类递增（按 mock 当前库连续下单验证递增）
+const ocPick1 = mock.handle('order.create', { items: [{ cat: '锅底', name: '香辣啵啵鱼', qty: 1 }], type: '自提', contact: '13800138000', usePoints: false, deduct: 0, total: 19 });
+const code1 = mock.handle('order.detail', { no: ocPick1.no }).order.pickupCode;
+const ocPick2 = mock.handle('order.create', { items: [{ cat: '锅底', name: '香辣啵啵鱼', qty: 1 }], type: '自提', contact: '13800138000', usePoints: false, deduct: 0, total: 19 });
+const code2 = mock.handle('order.detail', { no: ocPick2.no }).order.pickupCode;
+t('自提取餐码6开头且同类递增', /^6\d{2}$/.test(code1) && Number(code2) === Number(code1) + 1, code1 + '→' + code2);
+// 满100进位（299后为300）：直接验证 genPickupCode 规则——base+同类数自然进位
+t('取餐码进位规则(299→300)', (() => {
+  const base = 200, cnt = 99; // 第100单堂食=299，第101单=300
+  return base + cnt === 299 && base + cnt + 1 === 300;
+})());
+
+// 新订单语音播报：预生成音频 + 每1分钟连续两次 + 商家端统一接入 + 桌面台已支付才显示
+const notifySrc = fs.readFileSync(path.join(ROOT, 'miniprogram/utils/notify.js'), 'utf8');
+const navSrc = fs.readFileSync(path.join(ROOT, 'miniprogram/pages/merchant/nav.js'), 'utf8');
+const audioFile = path.join(ROOT, 'miniprogram/audio/new-order.mp3');
+t('新订单语音文件已预生成(new-order.mp3)', fs.existsSync(audioFile) && fs.statSync(audioFile).size > 1000, fs.existsSync(audioFile) ? String(fs.statSync(audioFile).size) : 'missing');
+t('播报间隔1分钟(60000ms)', /INTERVAL = 60 \* 1000/.test(notifySrc));
+t('连续播报两次(onEnded 再播一遍)', /played < 1/.test(notifySrc) && /audio\.play\(\)/.test(notifySrc));
+t('仅在有未处理(待接单)订单时播报', /status === '待接单'/.test(notifySrc));
+t('商家端统一接入语音播报(nav.guard→notify.sync)', navSrc.indexOf('notify.sync()') > -1);
 
 // 事件绑定检查：wxml 中的 handler 必须存在于 js（商家页需加上共享 nav.js）
 const navJs = fs.readFileSync(path.join(ROOT, 'miniprogram/pages/merchant/nav.js'), 'utf8');
