@@ -1,0 +1,20 @@
+<view class="page">
+  <view class="sec">
+    <view class="sec-t">会员列表</view>
+    <view wx:if="{{loading}}" class="empty">加载中…</view>
+    <view wx:elif="{{members.length === 0}}" class="empty">暂无会员</view>
+    <view class="mb" wx:for="{{members}}" wx:key="phone">
+      <view class="mb-info">
+        <view class="mb-name">{{item.name}} <text class="mb-inv" wx:if="{{item.inviter && item.inviter !== '—'}}">邀请人：{{item.inviter}}</text></view>
+        <view class="mb-phone">{{item.phone}} · 累计消费 {{item.totalText}}</view>
+      </view>
+      <view class="mb-right">
+        <view class="mb-points">{{item.points}} 积分</view>
+        <view class="m-btn sm ghost" data-i="{{index}}" bindtap="adjust">调整积分</view>
+      </view>
+    </view>
+  </view>
+  <view class="tip">调整结果即时生效，正数为增加、负数为扣减</view>
+
+  <include src="nav.wxml" />
+</view>

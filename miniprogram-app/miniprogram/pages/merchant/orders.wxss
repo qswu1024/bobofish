@@ -1,0 +1,15 @@
+.page { padding: 24rpx 24rpx 0; }
+.tabs { white-space: nowrap; background: #fff; border-radius: 16rpx; padding: 8rpx; margin-bottom: 20rpx; }
+.tab { display: inline-block; font-size: 26rpx; color: #6b5b50; padding: 14rpx 28rpx; border-radius: 12rpx; }
+.tab.on { background: #e23a2e; color: #fff; font-weight: 700; }
+.empty { text-align: center; color: #a08d80; font-size: 28rpx; padding: 100rpx 0; }
+.ocard { background: #fff; border-radius: 18rpx; padding: 24rpx; margin-bottom: 20rpx; }
+.oc-head { display: flex; justify-content: space-between; padding-bottom: 14rpx; border-bottom: 1rpx solid #f3ece3; }
+.oc-no { font-size: 24rpx; color: #6b5b50; }
+.oc-status { font-size: 26rpx; color: #e23a2e; font-weight: 700; }
+.oc-body { display: flex; justify-content: space-between; align-items: baseline; padding: 18rpx 0 10rpx; }
+.oc-name { font-size: 30rpx; color: #2b2320; font-weight: 600; }
+.oc-more { font-size: 22rpx; color: #a08d80; font-weight: 400; }
+.oc-time { font-size: 22rpx; color: #a08d80; }
+.oc-foot { display: flex; justify-content: space-between; align-items: center; }
+.oc-total { font-size: 30rpx; color: #e23a2e; font-weight: 700; }

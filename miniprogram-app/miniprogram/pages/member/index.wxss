@@ -1,0 +1,18 @@
+.page { padding: 24rpx; }
+.mcard { background: linear-gradient(135deg, #2b2320, #5a4636); border-radius: 24rpx; padding: 44rpx 34rpx; color: #f5e3c0; }
+.mcard.gray { background: linear-gradient(135deg, #8a7568, #b3a091); }
+.mc-badge { font-size: 40rpx; font-weight: 800; }
+.mc-exp { font-size: 26rpx; margin-top: 14rpx; opacity: .9; }
+.mc-tip { font-size: 24rpx; margin-top: 10rpx; opacity: .75; }
+
+.sec { background: #fff; border-radius: 20rpx; padding: 28rpx 24rpx; margin-top: 20rpx; }
+.sec-t { font-size: 30rpx; font-weight: 700; color: #2b2320; margin-bottom: 8rpx; }
+.bene { display: flex; align-items: flex-start; padding: 22rpx 0; border-bottom: 1rpx solid #f3ece3; }
+.bene:last-child { border-bottom: none; }
+.b-ico { width: 88rpx; height: 88rpx; border-radius: 18rpx; background: #fdeeea; color: #e23a2e; font-size: 26rpx; font-weight: 700; text-align: center; line-height: 88rpx; margin-right: 22rpx; flex-shrink: 0; }
+.b-t { font-size: 28rpx; color: #2b2320; font-weight: 600; }
+.b-d { font-size: 24rpx; color: #a08d80; margin-top: 8rpx; }
+
+.buy { margin-top: 36rpx; background: #e23a2e; color: #fff; text-align: center; font-size: 32rpx; font-weight: 800; padding: 26rpx 0; border-radius: 48rpx; }
+.buy.dis { opacity: .6; }
+.tip { text-align: center; font-size: 22rpx; color: #c9bcae; margin-top: 18rpx; }

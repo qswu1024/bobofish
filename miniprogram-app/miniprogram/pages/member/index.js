@@ -1,0 +1,40 @@
+// 会员中心：权益说明 + 开通/续费（8元/月）
+const api = require('../../utils/api');
+const util = require('../../utils/util');
+
+Page({
+  data: { user: null, fee: 8, discount: 88, maxOff: 5, mon: 3, wed: 5, monText: '3.00元', wedText: '5.00元', buying: false },
+  onShow() { this.load(); this.setData({ cartCount: util.cartCount() }); },
+  goCart: util.goCart,
+  load() {
+    const app = getApp();
+    const menu = app.globalData.menu;
+    if (menu && menu.rules) {
+      const r = menu.rules;
+      this.setData({ fee: r.fee, discount: r.discount, maxOff: r.maxOff, mon: r.mon, wed: r.wed, monText: util.fmt(r.mon), wedText: util.fmt(r.wed) });
+    }
+    if (app.globalData.user) this.render(app.globalData.user);
+    api.call('user.get').then(r2 => {
+      const u = r2 && r2.user;
+      if (u) { app.globalData.user = u; this.render(u); }
+    });
+  },
+  render(u) { this.setData({ user: u }); },
+  buy() {
+    if (this.data.buying) return;
+    const u = this.data.user;
+    wx.showModal({
+      title: u && u.member ? '续费会员' : '开通会员',
+      content: '本月会员费 ' + this.data.fee + '元，权益：全单' + this.data.discount + '折（最高减' + this.data.maxOff + '元）；生效日起一个月内每周一发 ' + this.data.mon + ' 元、每周三发 ' + this.data.wed + ' 元抵用券（仅对应日期可用，限抵一份券面额内的配菜/饮料），可与88折叠加：先抵扣后打折。确认支付？',
+      success: r => {
+        if (!r.confirm) return;
+        this.setData({ buying: true });
+        api.call('user.buyMember').then(() => {
+          this.setData({ buying: false });
+          wx.showToast({ title: '开通成功', icon: 'success' });
+          this.load();
+        }).catch(() => { this.setData({ buying: false }); wx.showToast({ title: '支付未完成', icon: 'none' }); });
+      }
+    });
+  }
+});

@@ -1,0 +1,22 @@
+.page { padding: 24rpx; }
+.ucard { background: linear-gradient(135deg, #e23a2e, #ff7a45); border-radius: 24rpx; padding: 36rpx 30rpx; display: flex; align-items: center; color: #fff; }
+.u-ava { width: 100rpx; height: 100rpx; border-radius: 50%; background: rgba(255,255,255,.25); text-align: center; line-height: 100rpx; font-size: 52rpx; margin-right: 24rpx; }
+.u-info { flex: 1; }
+.u-name { font-size: 34rpx; font-weight: 800; }
+.u-mem { font-size: 22rpx; margin-top: 10rpx; background: rgba(255,255,255,.22); display: inline-block; padding: 6rpx 18rpx; border-radius: 20rpx; }
+.u-mem.gray { background: rgba(0,0,0,.15); }
+.u-code { font-size: 24rpx; background: rgba(255,255,255,.22); padding: 12rpx 20rpx; border-radius: 14rpx; }
+
+.assets { background: #fff; border-radius: 20rpx; margin-top: 20rpx; display: flex; padding: 30rpx 0; }
+.asset { flex: 1; text-align: center; border-right: 1rpx solid #f3ece3; }
+.asset:last-child { border-right: none; }
+.a-v { font-size: 34rpx; font-weight: 800; color: #2b2320; }
+.a-k { font-size: 24rpx; color: #a08d80; margin-top: 6rpx; }
+
+.menu { background: #fff; border-radius: 20rpx; margin-top: 20rpx; padding: 0 24rpx; }
+.mi { display: flex; align-items: center; padding: 30rpx 0; border-bottom: 1rpx solid #f3ece3; font-size: 28rpx; color: #2b2320; }
+.mi:last-child { border-bottom: none; }
+.mi-ico { margin-right: 18rpx; }
+.arr { margin-left: auto; color: #c9bcae; font-size: 34rpx; }
+
+.foot { text-align: center; font-size: 22rpx; color: #c9bcae; padding: 50rpx 0 20rpx; }

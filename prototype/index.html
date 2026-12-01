@@ -1,0 +1,2171 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>辣想想啵啵鱼 · HMC华茂中心F1 — 小程序交互原型</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  body { font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif; background:#2b2320; color:#333; }
+  :root { --red:#E23A2E; --red-d:#C42A20; --gold:#F5A623; --cream:#FFF9F2; --ink:#3A2A22; --muted:#9A8A80; }
+
+  /* ===== 原型外框 ===== */
+  .proto-header { display:flex; align-items:center; justify-content:space-between; padding:14px 28px; background:#1f1815; border-bottom:1px solid #3a2f29; position:sticky; top:0; z-index:99; }
+  .proto-title { color:#fff; font-size:17px; font-weight:700; letter-spacing:.5px; }
+  .proto-title span { font-size:12px; color:#b09a8d; font-weight:400; margin-left:10px; }
+  .proto-header .proto-note { font-size:11px; color:#8a7568; margin-right:14px; }
+  .proto-stage { display:flex; flex-direction:column; align-items:center; padding:36px 16px 60px; }
+  .hidden { display:none !important; }
+
+  /* ===== 手机框 ===== */
+  .phone { width:392px; height:830px; background:#0d0d0d; border-radius:54px; padding:11px; box-shadow:0 30px 80px rgba(0,0,0,.55), 0 0 0 2px #3a3a3a inset; position:relative; }
+  .phone::before { content:""; position:absolute; top:22px; left:50%; transform:translateX(-50%); width:112px; height:30px; background:#0d0d0d; border-radius:20px; z-index:60; }
+  .screen { width:100%; height:100%; background:var(--cream); border-radius:44px; overflow:hidden; position:relative; display:flex; flex-direction:column; }
+  .statusbar { height:44px; display:flex; align-items:flex-end; justify-content:space-between; padding:0 26px 4px; font-size:13px; font-weight:600; color:var(--ink); flex-shrink:0; background:var(--cream); z-index:50; }
+  .statusbar .sicons { display:flex; gap:5px; align-items:center; font-size:11px; }
+  .navbar { height:44px; display:flex; align-items:center; justify-content:space-between; padding:0 16px; flex-shrink:0; background:var(--cream); z-index:49; }
+  .navbar .ntitle { font-size:16px; font-weight:700; color:var(--ink); flex:1; text-align:center; }
+  .navbar .nback { width:30px; font-size:20px; color:var(--ink); cursor:pointer; text-align:left; }
+  .navbar .nright { width:30px; }
+  .navbar .capsule { display:flex; align-items:center; gap:2px; background:rgba(0,0,0,.06); border-radius:16px; padding:4px 10px; font-size:13px; color:var(--ink); }
+  .screen-body { flex:1; overflow-y:auto; position:relative; }
+  .screen-body::-webkit-scrollbar { display:none; }
+
+  .page { display:none; min-height:100%; padding-bottom:14px; animation:fadeIn .25s ease; }
+  .page.active { display:block; }
+  @keyframes fadeIn { from{opacity:0; transform:translateY(6px);} to{opacity:1; transform:none;} }
+
+  /* 底部 Tab */
+  .tabbar { height:78px; background:#fff; border-top:1px solid #f0e6dc; display:flex; align-items:flex-start; padding-top:8px; flex-shrink:0; position:relative; z-index:55; }
+  .tabbar .tab { flex:1; text-align:center; font-size:10.5px; color:var(--muted); cursor:pointer; }
+  .tabbar .tab .ico { font-size:22px; display:block; margin-bottom:2px; }
+  .tabbar .tab.active { color:var(--red); font-weight:600; }
+
+  /* ===== 首页 V1.3：广告轮播 ===== */
+  .banner-wrap { position:relative; height:196px; overflow:hidden; background:#2E211B; }
+  .banner-track { display:flex; height:100%; transition:transform .45s ease; }
+  .bn-slide { flex:0 0 100%; position:relative; cursor:pointer; }
+  .bn-slide img { width:100%; height:100%; object-fit:cover; display:block; }
+  .bn-cap { position:absolute; left:0; right:0; bottom:0; padding:30px 14px 26px; background:linear-gradient(180deg,transparent,rgba(46,20,10,.78)); color:#fff; font-size:14.5px; font-weight:700; letter-spacing:.5px; }
+  .bn-cap small { display:block; font-size:10.5px; font-weight:400; opacity:.85; margin-top:2px; }
+  .banner-wrap .store-tag { position:absolute; top:12px; left:14px; z-index:5; background:rgba(0,0,0,.55); color:#fff; font-size:11px; padding:5px 10px; border-radius:14px; backdrop-filter:blur(4px); }
+  .banner-wrap .open-tag { position:absolute; top:12px; right:14px; z-index:5; background:#2FA84F; color:#fff; font-size:11px; padding:5px 10px; border-radius:14px; font-weight:600; }
+  .banner-dots { position:absolute; bottom:11px; right:14px; display:flex; gap:5px; z-index:5; }
+  .bn-dot { width:6px; height:6px; border-radius:3px; background:rgba(255,255,255,.5); cursor:pointer; transition:all .3s; }
+  .bn-dot.on { width:16px; background:#fff; }
+
+  /* ===== 账户余额 / 积分 ===== */
+  .asset-strip { margin:10px 14px 0; background:linear-gradient(135deg,#3B241A,#7A4224); border-radius:14px; padding:13px 14px 13px 4px; display:flex; align-items:center; color:#F7E7D6; box-shadow:0 4px 12px rgba(59,36,26,.22); }
+  .as-cell { flex:1; text-align:center; cursor:pointer; }
+  .as-v { font-size:16.5px; font-weight:800; color:#fff; }
+  .as-v small { font-size:10px; font-weight:400; }
+  .as-l { font-size:10px; opacity:.72; margin-top:2px; }
+  .as-div { width:1px; height:26px; background:rgba(255,255,255,.18); flex-shrink:0; }
+  .as-cta { font-size:11px; background:linear-gradient(90deg,#FF7A45,var(--red)); padding:7px 12px; border-radius:16px; font-weight:700; cursor:pointer; color:#fff; margin-left:10px; white-space:nowrap; flex-shrink:0; }
+
+  /* ===== 就餐方式 ===== */
+  .eat-strip { margin:10px 14px 0; background:#fff; border-radius:14px; padding:12px 14px; box-shadow:0 2px 8px rgba(190,150,120,.08); }
+  .es-title { font-size:12px; color:var(--muted); margin-bottom:9px; }
+  .es-opts { display:flex; gap:9px; }
+  .es-opt { flex:1; text-align:center; padding:10px 0; border-radius:11px; background:#F7EDE3; font-size:13px; font-weight:600; color:var(--ink); cursor:pointer; border:1.5px solid transparent; transition:all .15s; }
+  .es-opt.sel { background:#FDEDE8; border-color:var(--red); color:var(--red); }
+  .es-opt .es-sub { display:block; font-size:9.5px; font-weight:400; color:var(--muted); margin-top:1px; }
+  .es-opt.sel .es-sub { color:var(--red); opacity:.8; }
+
+  /* ===== 套餐（活动/热闹） ===== */
+  .pack-scroll { display:flex; gap:11px; overflow-x:auto; padding:2px 14px 6px; }
+  .pack-scroll::-webkit-scrollbar { display:none; }
+  .pack-card { flex-shrink:0; width:200px; background:#fff; border-radius:14px; overflow:hidden; box-shadow:0 3px 10px rgba(190,150,120,.12); cursor:pointer; transition:transform .15s; }
+  .pack-card:active { transform:scale(.97); }
+  .pack-card img { width:100%; height:94px; object-fit:cover; display:block; }
+  .pack-card .pk-body { padding:9px 11px 11px; }
+  .pk-name { font-size:13.5px; font-weight:800; color:var(--ink); }
+  .pk-tag { float:right; font-size:9px; background:#FDE3DF; color:var(--red); border-radius:6px; padding:2px 6px; font-weight:600; margin-left:6px; }
+  .pk-desc { font-size:10px; color:var(--muted); margin:4px 0 7px; line-height:1.5; min-height:29px; }
+  .pk-bottom { display:flex; align-items:center; justify-content:space-between; }
+  .pk-price { color:var(--red); font-weight:800; font-size:16px; }
+  .pk-price small { font-size:9.5px; color:#bbb; text-decoration:line-through; font-weight:400; margin-left:4px; }
+  .pk-buy { background:linear-gradient(90deg,#FF7A45,var(--red)); color:#fff; border:none; font-size:11px; font-weight:700; padding:6px 12px; border-radius:14px; cursor:pointer; flex-shrink:0; }
+
+  /* ===== 充值 ===== */
+  .rc-tiers { display:grid; grid-template-columns:repeat(3,1fr); gap:9px; margin:0 14px 12px; }
+  .rc-tier { background:#fff; border:1.5px solid #F3E7DC; border-radius:12px; padding:12px 6px 10px; text-align:center; cursor:pointer; position:relative; transition:all .15s; }
+  .rc-tier.sel { border-color:var(--red); background:#FFF6F3; }
+  .rc-tier.sel::after { content:"✓"; position:absolute; top:-7px; right:-7px; width:18px; height:18px; background:var(--red); color:#fff; border-radius:50%; font-size:10px; line-height:18px; }
+  .rt-pay { font-size:11px; color:var(--ink); }
+  .rt-pay strong { font-size:20px; color:var(--red); margin:0 2px; }
+  .rt-gift { font-size:10px; color:#fff; background:linear-gradient(90deg,#FF7A45,var(--red)); border-radius:9px; display:inline-block; padding:2px 9px; margin:5px 0 4px; font-weight:700; }
+  .rt-sum { font-size:9.5px; color:var(--muted); }
+  .rt-del { width:24px; height:24px; border-radius:50%; background:#FDE3DF; color:var(--red); font-size:11px; line-height:24px; text-align:center; cursor:pointer; flex-shrink:0; }
+
+  /* ===== 会员中心 ===== */
+  .mem-hero { margin:14px; border-radius:16px; padding:22px 18px; background:linear-gradient(135deg,#3B241A,#7A4224); color:#F7E7D6; position:relative; overflow:hidden; }
+  .mem-hero::after { content:"👑"; position:absolute; right:-4px; bottom:-12px; font-size:64px; opacity:.12; }
+  .mem-hero .mh-crown { font-size:28px; }
+  .mem-hero .mh-t { font-size:19px; font-weight:800; color:#fff; margin-top:8px; }
+  .mem-hero .mh-s { font-size:11px; opacity:.8; margin-top:4px; }
+  .mem-hero .mh-btn { display:inline-block; margin-top:14px; background:linear-gradient(90deg,#FFD86B,#F5A623); color:#5B3A00; font-size:12.5px; font-weight:800; padding:9px 22px; border-radius:20px; cursor:pointer; }
+
+  /* ===== 套餐详情 ===== */
+  .pkd-row { font-size:12.5px; color:var(--ink); line-height:1.5; padding:7px 0; border-bottom:1px dashed #f4ead9; }
+  .pkd-row:last-child { border-bottom:none; }
+  .notice-bar { margin:12px 14px 0; background:#fff; border-radius:12px; padding:11px 14px; display:flex; align-items:center; gap:9px; font-size:12.5px; color:var(--ink); box-shadow:0 2px 8px rgba(190,150,120,.08); cursor:pointer; }
+  .notice-bar .n-ico { font-size:16px; flex-shrink:0; }
+  .notice-bar .n-txt { flex:1; height:20px; overflow:hidden; }
+  .notice-bar .n-vtrack { display:block; transition:transform .4s ease; }
+  .notice-bar .n-vtrack.no-anim { transition:none; }
+  .notice-bar .n-vrow { height:20px; line-height:20px; font-size:12px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; color:#6B5548; }
+  .notice-sheet .ns-item { padding:12px 2px; border-bottom:1px dashed #f4ead9; }
+  .notice-sheet .ns-item:last-child { border-bottom:none; }
+  .notice-sheet .ns-t { font-size:13.5px; font-weight:700; color:var(--ink); }
+  .notice-sheet .ns-time { font-size:10px; color:var(--muted); margin-left:7px; font-weight:400; }
+  .notice-sheet .ns-c { font-size:12px; color:#6B5548; line-height:1.7; margin-top:5px; white-space:normal; }
+  .sec { margin:16px 14px 0; }
+  .sec-head { display:flex; align-items:baseline; justify-content:space-between; margin-bottom:10px; }
+  .sec-head h3 { font-size:16.5px; color:var(--ink); }
+  .sec-head h3 em { font-style:normal; color:var(--red); margin-right:6px; }
+  .sec-head .more { font-size:11.5px; color:var(--muted); cursor:pointer; }
+  .guodi-scroll { display:flex; gap:12px; overflow-x:auto; padding:2px 14px 6px; }
+  .guodi-scroll::-webkit-scrollbar { display:none; }
+  .gd-card { flex-shrink:0; width:132px; background:#fff; border-radius:14px; overflow:hidden; box-shadow:0 3px 10px rgba(190,150,120,.12); cursor:pointer; transition:transform .15s; position:relative; }
+  .gd-card:active { transform:scale(.96); }
+  .gd-card img { width:132px; height:96px; object-fit:cover; display:block; }
+  .gd-card .gd-info { padding:8px 10px 10px; }
+  .gd-card .gd-name { font-size:13px; font-weight:700; color:var(--ink); }
+  .gd-card .gd-sub { font-size:10px; color:var(--muted); margin:3px 0 5px; }
+  .gd-card .gd-price { font-size:13px; color:var(--red); font-weight:800; }
+  .gd-card .gd-price small { font-size:10px; font-weight:400; }
+  .gd-card .tag-hot { position:absolute; top:8px; left:0; background:linear-gradient(90deg,#FF7A45,var(--red)); color:#fff; font-size:9px; padding:2px 7px; border-radius:8px 8px 8px 0; }
+  .entry-row { display:flex; gap:12px; margin:0 14px; }
+  .entry-card { flex:1; border-radius:14px; overflow:hidden; position:relative; height:104px; cursor:pointer; box-shadow:0 3px 10px rgba(190,150,120,.12); }
+  .entry-card img { width:100%; height:100%; object-fit:cover; }
+  .entry-card .e-mask { position:absolute; inset:0; background:linear-gradient(180deg,rgba(0,0,0,.05),rgba(120,20,10,.72)); display:flex; flex-direction:column; justify-content:flex-end; padding:10px 12px; color:#fff; }
+  .entry-card .e-t { font-size:15px; font-weight:800; }
+  .entry-card .e-s { font-size:10.5px; opacity:.92; margin-top:2px; }
+  .home-foot { text-align:center; font-size:10.5px; color:var(--muted); margin:20px 0 10px; line-height:1.7; }
+
+  /* ===== 点餐页（星巴克/美团式布局） ===== */
+  .menu-topbar { padding:6px 14px 10px; background:var(--cream); position:sticky; top:0; z-index:35; }
+  .menu-search { background:#fff; border-radius:20px; height:37px; display:flex; align-items:center; padding:0 15px; color:var(--muted); font-size:12.5px; gap:7px; box-shadow:0 2px 8px rgba(190,150,120,.10); }
+  .menu-wrap { display:flex; min-height:560px; }
+  .cat-rail { width:92px; background:#F7EDE3; flex-shrink:0; padding-bottom:20px; }
+  .cat-item { padding:13px 6px; font-size:12px; color:var(--ink); text-align:center; position:relative; cursor:pointer; line-height:1.3; }
+  .cat-item .c-ico { font-size:17px; display:block; margin-bottom:3px; }
+  .cat-item.active { background:var(--cream); color:var(--red); font-weight:700; }
+  .cat-item.active::before { content:""; position:absolute; left:0; top:18%; height:64%; width:3.5px; background:var(--red); border-radius:0 3px 3px 0; }
+  .cat-item .c-dot { position:absolute; top:5px; right:7px; background:var(--red); color:#fff; font-size:9px; min-width:15px; height:15px; border-radius:8px; line-height:15px; text-align:center; }
+  .cat-sub { padding:7px 4px; font-size:11px; color:#8a7568; text-align:center; cursor:pointer; position:relative; background:#F7EDE3; }
+  .cat-sub.active { color:var(--red); font-weight:700; background:var(--cream); }
+  .cat-sub.active::after { content:""; position:absolute; left:20%; right:20%; bottom:4px; height:2px; border-radius:2px; background:var(--red); }
+  .cat-sub .c-dot { position:absolute; top:4px; right:5px; background:var(--red); color:#fff; font-size:8.5px; min-width:14px; height:14px; border-radius:7px; line-height:14px; text-align:center; }
+  .dish-list { flex:1; padding:0 12px 96px; background:var(--cream); min-width:0; }
+
+  .menu-hero { margin:10px 0 12px; border-radius:14px; overflow:hidden; position:relative; height:104px; cursor:pointer; box-shadow:0 3px 10px rgba(190,150,120,.14); }
+  .menu-hero img { width:100%; height:100%; object-fit:cover; }
+  .menu-hero .mh-mask { position:absolute; inset:0; background:linear-gradient(90deg,rgba(120,20,10,.72),rgba(120,20,10,.12)); display:flex; flex-direction:column; justify-content:center; padding:0 16px; color:#fff; }
+  .menu-hero .mh-t { font-size:16px; font-weight:800; }
+  .menu-hero .mh-s { font-size:10.5px; opacity:.92; margin-top:4px; }
+
+  .dish-card { background:#fff; border-radius:14px; padding:10px; display:flex; gap:11px; margin-bottom:10px; box-shadow:0 2px 8px rgba(190,150,120,.07); cursor:pointer; }
+  .dish-card .d-img { width:84px; height:84px; border-radius:11px; object-fit:cover; flex-shrink:0; }
+  .dish-card .d-img-ph { width:84px; height:84px; border-radius:11px; flex-shrink:0; display:flex; align-items:center; justify-content:center; font-size:34px; background:linear-gradient(135deg,#fdeee2,#f9dfc8); }
+  .dish-card .d-info { flex:1; min-width:0; display:flex; flex-direction:column; }
+  .dish-card .d-name { font-size:14.5px; font-weight:800; color:var(--ink); }
+  .dish-card .d-name .spicy { font-size:9.5px; background:#FDE3DF; color:var(--red); border-radius:6px; padding:1px 5px; margin-left:5px; vertical-align:2px; font-weight:500; }
+  .dish-card .d-desc { font-size:10.5px; color:var(--muted); margin:3px 0; line-height:1.45; flex:1; }
+  .dish-card .d-bottom { display:flex; align-items:center; justify-content:space-between; }
+  .dish-card .d-price { color:var(--red); font-weight:800; font-size:16px; }
+  .dish-card .d-price small { font-size:10px; font-weight:400; color:var(--muted); }
+  .round-add { width:27px; height:27px; border-radius:50%; border:none; background:var(--red); color:#fff; font-size:17px; font-weight:700; cursor:pointer; display:flex; align-items:center; justify-content:center; box-shadow:0 3px 8px rgba(226,58,46,.35); flex-shrink:0; }
+  .stepper { display:flex; align-items:center; gap:7px; }
+  .stepper button { width:24px; height:24px; border-radius:50%; border:none; font-size:15px; line-height:1; cursor:pointer; display:flex; align-items:center; justify-content:center; }
+  .stepper .minus { background:#F3E7DC; color:var(--ink); }
+  .stepper .plus { background:var(--red); color:#fff; font-weight:700; box-shadow:0 2px 6px rgba(226,58,46,.35); }
+  .stepper .qty { font-size:13px; font-weight:700; min-width:14px; text-align:center; color:var(--ink); }
+
+  .zone-head { background:linear-gradient(90deg,#FFEDDF,#FFE3D2); border-radius:10px; padding:9px 12px; margin:6px 0 10px; display:flex; align-items:center; justify-content:space-between; position:sticky; top:0; z-index:20; }
+  .zone-head .z-name { font-size:14px; font-weight:800; color:#B3441F; }
+  .zone-head .z-price { font-size:11.5px; color:#B3441F; background:#fff; padding:3px 9px; border-radius:10px; font-weight:700; }
+  .side-tip { font-size:11px; color:var(--muted); margin:10px 2px 10px; }
+  .side-grid { display:grid; grid-template-columns:1fr 1fr; gap:9px; margin-bottom:12px; }
+  .side-card { background:#fff; border-radius:12px; padding:10px; text-align:center; box-shadow:0 2px 6px rgba(190,150,120,.06); position:relative; }
+  .side-card .sc-ico { width:46px; height:46px; border-radius:12px; margin:0 auto 7px; display:flex; align-items:center; justify-content:center; font-size:23px; background:linear-gradient(135deg,#fdeee2,#f9dfc8); }
+  .side-card .sc-name { font-size:12.5px; font-weight:700; color:var(--ink); }
+  .side-card .sc-price { font-size:11px; color:var(--red); font-weight:800; margin:3px 0 7px; }
+  .side-card .sc-op { display:flex; align-items:center; justify-content:center; gap:6px; min-height:24px; }
+  .side-card .soldout { position:absolute; inset:0; background:rgba(255,255,255,.78); border-radius:12px; display:flex; align-items:center; justify-content:center; font-size:11.5px; color:var(--muted); font-weight:700; }
+
+  .cart-bar { position:absolute; left:12px; right:12px; bottom:86px; background:#2E211B; border-radius:26px; height:54px; display:flex; align-items:center; padding:0 6px 0 18px; box-shadow:0 8px 22px rgba(0,0,0,.3); z-index:40; }
+  .cart-bar .cb-icon { position:relative; font-size:23px; margin-right:10px; }
+  .cart-bar .cb-badge { position:absolute; top:-5px; right:-8px; background:var(--red); color:#fff; font-size:9.5px; min-width:16px; height:16px; border-radius:9px; line-height:16px; text-align:center; font-weight:700; }
+  .cart-bar .cb-total { flex:1; color:#fff; }
+  .cart-bar .cb-total b { font-size:17px; }
+  .cart-bar .cb-total small { display:block; font-size:9.5px; color:#a89a90; }
+  .cart-bar .cb-btn { background:linear-gradient(90deg,#FF7A45,var(--red)); color:#fff; border:none; height:42px; padding:0 20px; border-radius:22px; font-size:13.5px; font-weight:700; cursor:pointer; }
+  .cart-bar .cb-btn.disabled { background:#5a4c44; color:#a89a90; }
+  .cart-bar .cb-add { background:#4a3a32; color:#fff; border:1.5px solid #6b574c; height:42px; padding:0 14px; border-radius:22px; font-size:13px; font-weight:700; cursor:pointer; margin-right:8px; flex-shrink:0; }
+  .cart-bar .cb-add:active { background:#5a473c; }
+
+  /* 弹层通用 */
+  .mask { position:absolute; inset:0; background:rgba(20,12,8,.55); z-index:80; display:none; }
+  .mask.show { display:block; }
+  .sheet { position:absolute; left:0; right:0; bottom:0; background:#fff; border-radius:22px 22px 0 0; z-index:90; transform:translateY(105%); transition:transform .28s cubic-bezier(.2,.9,.3,1); max-height:78%; overflow-y:auto; padding:18px 18px 26px; }
+  .sheet.show { transform:none; }
+  .sheet::-webkit-scrollbar { display:none; }
+  .sheet .sh-head { display:flex; gap:12px; margin-bottom:14px; }
+  .sheet .sh-img { width:88px; height:88px; border-radius:12px; object-fit:cover; }
+  .sheet .sh-name { font-size:17px; font-weight:800; color:var(--ink); }
+  .sheet .sh-desc { font-size:11.5px; color:var(--muted); margin:5px 0 8px; line-height:1.5; }
+  .sheet .sh-price { color:var(--red); font-size:19px; font-weight:800; }
+  .opt-group { margin-bottom:16px; }
+  .opt-group .og-t { font-size:13px; font-weight:700; color:var(--ink); margin-bottom:9px; }
+  .opt-row { display:flex; gap:9px; flex-wrap:wrap; }
+  .opt { padding:8px 15px; border-radius:10px; background:#F6EFE8; font-size:12.5px; color:var(--ink); cursor:pointer; border:1.5px solid transparent; }
+  .opt.sel { border-color:var(--red); color:var(--red); background:#FFF3F0; font-weight:700; }
+  .sheet .sh-cta { width:100%; background:linear-gradient(90deg,#FF7A45,var(--red)); color:#fff; border:none; height:46px; border-radius:24px; font-size:15px; font-weight:700; cursor:pointer; margin-top:6px; }
+
+  /* 购物车抽屉 */
+  .cart-panel { position:absolute; left:0; right:0; bottom:0; background:#fff; border-radius:22px 22px 0 0; z-index:95; transform:translateY(105%); transition:transform .28s cubic-bezier(.2,.9,.3,1); max-height:66%; display:flex; flex-direction:column; }
+  .cart-panel.show { transform:none; }
+  .cp-head { display:flex; justify-content:space-between; align-items:center; padding:15px 16px 10px; border-bottom:1px solid #f5ede4; }
+  .cp-head .t { font-size:15px; font-weight:800; color:var(--ink); }
+  .cp-head .clear { font-size:11.5px; color:var(--muted); cursor:pointer; }
+  .cp-body { overflow-y:auto; padding:6px 16px; flex:1; }
+  .cp-body::-webkit-scrollbar { display:none; }
+  .cp-item { display:flex; align-items:center; padding:11px 0; border-bottom:1px solid #faf4ec; }
+  .cp-item .cp-name { flex:1; font-size:13.5px; color:var(--ink); font-weight:600; }
+  .cp-item .cp-name small { display:block; font-size:10px; color:var(--muted); font-weight:400; margin-top:2px; }
+  .cp-item .cp-price { color:var(--red); font-weight:800; font-size:14px; margin-right:12px; }
+
+  /* 确认订单 */
+  .co-block { background:#fff; border-radius:14px; margin:12px 14px 0; padding:14px; box-shadow:0 2px 8px rgba(190,150,120,.07); }
+  .co-block .cb-title { font-size:14px; font-weight:800; color:var(--ink); margin-bottom:11px; }
+  .eat-row { display:flex; gap:9px; }
+  .eat-opt { flex:1; border:1.5px solid #EFE3D7; border-radius:11px; padding:10px 6px; text-align:center; cursor:pointer; }
+  .eat-opt .e-ico { font-size:20px; }
+  .eat-opt .e-t { font-size:12.5px; font-weight:700; color:var(--ink); margin-top:4px; }
+  .eat-opt .e-s { font-size:9.5px; color:var(--muted); margin-top:1px; }
+  .eat-opt.sel { border-color:var(--red); background:#FFF6F3; }
+  .eat-opt.sel .e-t { color:var(--red); }
+  .co-input { width:100%; border:1.5px solid #EFE3D7; border-radius:10px; height:40px; padding:0 12px; font-size:13px; margin-top:10px; background:#FDFBF8; color:var(--ink); }
+  .co-input:focus { outline:none; border-color:var(--red); }
+  textarea.co-input { height:auto; padding:10px 12px; }
+  .co-item { display:flex; justify-content:space-between; font-size:13px; color:var(--ink); padding:7px 0; }
+  .co-item .co-item-l { color:#6B5548; }
+  .co-item .co-item-l small { display:block; font-size:10px; color:var(--muted); }
+  .co-item b { color:var(--ink); }
+  .co-sum { display:flex; justify-content:space-between; font-size:13px; color:var(--ink); padding:9px 0; border-top:1px dashed #f0e4d6; margin-top:5px; }
+  .co-sum b { color:var(--red); font-size:17px; }
+  .pt-row { display:flex; align-items:center; justify-content:space-between; gap:10px; padding:6px 0; font-size:12.5px; color:var(--ink); }
+  .pt-row .pt-btn { font-size:11px; color:var(--red); border:1px solid #F5C6BE; background:#FFF6F3; padding:4px 11px; border-radius:11px; cursor:pointer; font-weight:700; flex-shrink:0; }
+  .pt-row small { display:block; font-size:10px; color:var(--muted); margin-top:2px; }
+  .pay-bar { position:sticky; bottom:0; background:#fff; padding:12px 16px; display:flex; align-items:center; gap:12px; margin-top:16px; box-shadow:0 -4px 16px rgba(190,150,120,.12); }
+  .pay-bar .p-total { flex:1; }
+  .pay-bar .p-total b { font-size:21px; color:var(--red); }
+  .pay-bar .p-total small { display:block; font-size:10px; color:var(--muted); }
+  .pay-bar button { background:linear-gradient(90deg,#3AA74D,#2FA84F); color:#fff; border:none; height:44px; padding:0 26px; border-radius:23px; font-size:14.5px; font-weight:700; cursor:pointer; display:flex; align-items:center; gap:6px; }
+
+  /* 订单 */
+  .ord-tabs { display:flex; background:#fff; padding:10px 8px 0; gap:4px; overflow-x:auto; position:sticky; top:0; z-index:30; }
+  .ord-tabs::-webkit-scrollbar { display:none; }
+  .ord-tab { flex-shrink:0; padding:7px 13px; font-size:12.5px; color:var(--muted); border-radius:16px; cursor:pointer; }
+  .ord-tab.active { background:#FFF0EC; color:var(--red); font-weight:700; }
+  .ord-card { background:#fff; border-radius:14px; margin:12px 14px 0; padding:14px; box-shadow:0 2px 8px rgba(190,150,120,.07); }
+  .ord-card .oc-head { display:flex; justify-content:space-between; align-items:center; margin-bottom:9px; }
+  .ord-card .oc-no { font-size:12px; color:var(--muted); }
+  .ord-card .oc-no b { color:var(--gold); font-size:15px; margin-right:6px; }
+  .ord-status { font-size:11.5px; font-weight:700; padding:3px 10px; border-radius:10px; }
+  .st-wait { background:#FFF4E0; color:#D89000; }
+  .st-doing { background:#E8F3FF; color:#2B7DE0; }
+  .st-ready { background:#EAF9EE; color:#2FA84F; }
+  .st-done { background:#F2EEE9; color:#9A8A80; }
+  .ord-card .oc-items { font-size:12.5px; color:#6B5548; line-height:1.6; }
+  .ord-card .oc-foot { display:flex; justify-content:space-between; align-items:center; margin-top:10px; }
+  .ord-card .oc-total { font-size:12px; color:var(--muted); }
+  .ord-card .oc-total b { color:var(--red); font-size:16px; }
+  .ord-card .oc-btn { border:1.5px solid var(--red); color:var(--red); background:#fff; font-size:12px; padding:6px 14px; border-radius:15px; cursor:pointer; font-weight:600; }
+
+  /* 订单详情 */
+  .od-status { background:linear-gradient(135deg,#FF7A45,var(--red)); margin:0; padding:24px 18px 30px; color:#fff; }
+  .od-status .os-main { font-size:19px; font-weight:800; }
+  .od-status .os-sub { font-size:12px; opacity:.9; margin-top:6px; }
+  .od-timeline { padding:16px 18px 6px; }
+  .tl-item { display:flex; gap:12px; position:relative; padding-bottom:18px; }
+  .tl-item::before { content:""; position:absolute; left:7px; top:18px; bottom:0; width:2px; background:#F0E2D4; }
+  .tl-item:last-child::before { display:none; }
+  .tl-dot { width:16px; height:16px; border-radius:50%; background:#F0E2D4; flex-shrink:0; margin-top:2px; z-index:1; }
+  .tl-item.done .tl-dot { background:var(--red); box-shadow:0 0 0 3px #FFE4DE; }
+  .tl-item .tl-t { font-size:13.5px; font-weight:700; color:var(--ink); }
+  .tl-item.cur .tl-t { color:var(--red); }
+  .tl-item .tl-time { font-size:10.5px; color:var(--muted); margin-top:2px; }
+
+  /* 我的 / 会员 */
+  .me-head { background:linear-gradient(135deg,#FF7A45,var(--red)); padding:28px 18px 34px; display:flex; align-items:center; gap:14px; color:#fff; }
+  .me-avatar { width:62px; height:62px; border-radius:50%; background:#fff; display:flex; align-items:center; justify-content:center; font-size:30px; border:2.5px solid rgba(255,255,255,.7); flex-shrink:0; }
+  .me-name { font-size:18px; font-weight:800; }
+  .me-sub { font-size:11.5px; opacity:.9; margin-top:4px; }
+  .member-stats { display:flex; margin:-22px 14px 0; background:#fff; border-radius:14px; box-shadow:0 4px 12px rgba(190,150,120,.14); overflow:hidden; }
+  .member-stats .mst { flex:1; text-align:center; padding:13px 4px; cursor:pointer; }
+  .member-stats .mst + .mst { border-left:1px solid #f5ede4; }
+  .member-stats .mst-v { font-size:16px; font-weight:800; color:var(--ink); }
+  .member-stats .mst-l { font-size:10px; color:var(--muted); margin-top:3px; }
+  .me-list { background:#fff; border-radius:14px; margin:12px 14px 0; overflow:hidden; box-shadow:0 2px 8px rgba(190,150,120,.07); }
+  .me-row { display:flex; align-items:center; padding:14px 16px; font-size:14px; color:var(--ink); cursor:pointer; border-bottom:1px solid #faf4ec; }
+  .me-row:last-child { border-bottom:none; }
+  .me-row .m-ico { font-size:19px; margin-right:11px; }
+  .me-row .m-t { flex:1; }
+  .me-row .m-arrow { color:#D8C8BB; font-size:15px; }
+  .me-row .m-tag { font-size:11px; color:var(--muted); margin-right:6px; }
+  .me-row.merchant { background:linear-gradient(90deg,#FFF6EC,#FFF1E2); }
+  .me-row.merchant .m-t { color:#B3441F; font-weight:800; }
+  .me-row.merchant .m-sub { display:block; font-size:10px; color:#C98B5F; font-weight:400; margin-top:2px; }
+  .me-row.invite-row { background:linear-gradient(90deg,#FFF0EC,#FFE9E4); }
+  .me-row.invite-row .m-t { color:var(--red); font-weight:800; }
+  .me-login { margin:20px 14px; text-align:center; background:linear-gradient(90deg,#FF7A45,var(--red)); color:#fff; height:44px; line-height:44px; border-radius:22px; font-size:14px; font-weight:700; cursor:pointer; }
+
+  /* 积分明细 */
+  .pts-hero { background:linear-gradient(135deg,#FF9B6A,var(--red)); margin:12px 14px 0; border-radius:16px; padding:22px 18px; color:#fff; }
+  .pts-hero .ph-l { font-size:11.5px; opacity:.85; }
+  .pts-hero .ph-v { font-size:34px; font-weight:800; margin-top:6px; }
+  .pts-hero .ph-v small { font-size:12px; font-weight:400; opacity:.85; }
+  .pts-hero .ph-rule { font-size:10.5px; opacity:.85; margin-top:10px; line-height:1.6; }
+  .pt-record { display:flex; align-items:center; padding:13px 16px; border-bottom:1px solid #faf4ec; }
+  .pt-record:last-child { border-bottom:none; }
+  .pt-record .pr-t { flex:1; font-size:13px; color:var(--ink); font-weight:600; }
+  .pt-record .pr-t small { display:block; font-size:10px; color:var(--muted); font-weight:400; margin-top:2px; }
+  .pt-record .pr-v { font-size:15px; font-weight:800; }
+  .pr-plus { color:#2FA84F; } .pr-minus { color:var(--red); }
+
+  /* 邀请页 */
+  .inv-banner { background:linear-gradient(135deg,#3A2A22,#7A3B26); margin:12px 14px 0; border-radius:16px; padding:22px 18px; color:#fff; text-align:center; }
+  .inv-banner .ib-ico { font-size:34px; }
+  .inv-banner .ib-t { font-size:18px; font-weight:800; margin-top:8px; }
+  .inv-banner .ib-s { font-size:11.5px; opacity:.85; margin-top:5px; }
+  .inv-code { background:#fff; border:1.5px dashed var(--red); border-radius:14px; margin:14px 14px 0; padding:16px; text-align:center; }
+  .inv-code .ic-l { font-size:11px; color:var(--muted); }
+  .inv-code .ic-v { font-size:26px; font-weight:800; color:var(--red); letter-spacing:4px; margin:7px 0 11px; }
+  .inv-steps { background:#fff; border-radius:14px; margin:14px 14px 0; padding:14px; }
+  .inv-steps .is-t { font-size:13.5px; font-weight:800; color:var(--ink); margin-bottom:10px; }
+  .is-item { display:flex; gap:10px; padding:7px 0; font-size:12px; color:#6B5548; line-height:1.6; }
+  .is-item .is-n { width:20px; height:20px; border-radius:50%; background:var(--red); color:#fff; font-size:11px; font-weight:700; display:flex; align-items:center; justify-content:center; flex-shrink:0; margin-top:1px; }
+  .is-item b { color:var(--red); }
+  .is-note { font-size:10px; color:var(--muted); margin-top:8px; line-height:1.6; background:#FBF6EF; border-radius:8px; padding:8px 10px; }
+  .inv-rec { display:flex; align-items:center; padding:13px 16px; border-bottom:1px solid #faf4ec; }
+  .inv-rec:last-child { border-bottom:none; }
+  .inv-rec .ir-t { flex:1; font-size:13px; color:var(--ink); font-weight:600; }
+  .inv-rec .ir-t small { display:block; font-size:10px; color:var(--muted); font-weight:400; margin-top:2px; }
+  .inv-rec .ir-v { font-size:11.5px; font-weight:700; }
+  .ir-done { color:#2FA84F; } .ir-wait { color:#D89000; }
+
+  /* 登录页 */
+  .login-page { padding:60px 34px 0; text-align:center; }
+  .login-logo { width:84px; height:84px; border-radius:24px; background:linear-gradient(135deg,#FF7A45,var(--red)); margin:0 auto 16px; display:flex; align-items:center; justify-content:center; font-size:42px; box-shadow:0 10px 26px rgba(226,58,46,.35); }
+  .login-page h2 { font-size:20px; color:var(--ink); }
+  .login-page .lp-sub { font-size:12px; color:var(--muted); margin:8px 0 34px; }
+  .wx-btn { background:#07C160; color:#fff; border:none; width:100%; height:46px; border-radius:24px; font-size:15px; font-weight:700; cursor:pointer; display:flex; align-items:center; justify-content:center; gap:8px; }
+  .lp-phone { background:#F6EFE8; border-radius:12px; height:46px; display:flex; align-items:center; padding:0 14px; margin-top:12px; font-size:13px; color:var(--ink); gap:8px; }
+
+  /* 支付成功 */
+  .succ-modal { position:absolute; left:50%; top:50%; transform:translate(-50%,-50%) scale(.9); background:#fff; border-radius:20px; width:280px; padding:28px 22px 22px; text-align:center; z-index:120; opacity:0; pointer-events:none; transition:all .25s; }
+  .succ-modal.show { opacity:1; pointer-events:auto; transform:translate(-50%,-50%) scale(1); }
+  .succ-modal .sm-ico { font-size:52px; }
+  .succ-modal .sm-t { font-size:17px; font-weight:800; color:var(--ink); margin:10px 0 4px; }
+  .succ-modal .sm-s { font-size:12px; color:var(--muted); line-height:1.6; }
+  .succ-modal .sm-no { background:#FFF6F3; color:var(--red); font-size:24px; font-weight:800; border-radius:12px; padding:9px 0; margin:14px 0 10px; letter-spacing:2px; }
+  .succ-modal .sm-pts { font-size:11.5px; color:#2FA84F; font-weight:700; margin-bottom:14px; }
+  .succ-modal .sm-btns { display:flex; gap:10px; }
+  .succ-modal .sm-btns button { flex:1; height:40px; border-radius:20px; font-size:13px; font-weight:700; cursor:pointer; }
+  .sm-b1 { background:#F6EFE8; color:var(--ink); border:none; }
+  .sm-b2 { background:linear-gradient(90deg,#FF7A45,var(--red)); color:#fff; border:none; }
+
+  /* ===== 商家端 ===== */
+  .merchant-banner { background:linear-gradient(135deg,#3A2A22,#7A3B26); padding:22px 18px 26px; color:#fff; }
+  .merchant-banner .mb-hello { font-size:12px; opacity:.75; }
+  .merchant-banner .mb-store { font-size:19px; font-weight:800; margin-top:5px; display:flex; align-items:center; gap:9px; }
+  .merchant-banner .mb-open { font-size:10px; background:#2FA84F; padding:3px 9px; border-radius:9px; font-weight:700; }
+  .merchant-banner .mb-open.closed { background:#8a7568; }
+  .m-stat-row { display:flex; gap:10px; margin:14px 14px 0; }
+  .m-stat { flex:1; background:#fff; border-radius:12px; padding:12px 8px; text-align:center; box-shadow:0 2px 8px rgba(190,150,120,.08); }
+  .m-stat .ms-v { font-size:17px; font-weight:800; color:var(--ink); }
+  .m-stat .ms-l { font-size:10px; color:var(--muted); margin-top:3px; }
+  .m-panel { background:#fff; border-radius:14px; margin:12px 14px 0; padding:14px; box-shadow:0 2px 8px rgba(190,150,120,.07); }
+  .m-panel .mp-head { display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; }
+  .m-panel .mp-t { font-size:14px; font-weight:800; color:var(--ink); }
+  .m-panel .mp-more { font-size:11px; color:var(--muted); cursor:pointer; }
+  .m-grid { display:grid; grid-template-columns:repeat(4,1fr); gap:8px; }
+  .m-grid .mg { text-align:center; padding:12px 4px; border-radius:11px; background:#FBF6EF; cursor:pointer; }
+  .m-grid .mg:active { background:#F6E9DC; }
+  .m-grid .mg .mg-ico { font-size:22px; }
+  .m-grid .mg .mg-t { font-size:10.5px; color:var(--ink); margin-top:5px; font-weight:600; }
+  .m-exit { margin:18px 14px 24px; text-align:center; background:#fff; border:1.5px solid #EFE3D7; color:#B3441F; height:42px; line-height:40px; border-radius:21px; font-size:13.5px; font-weight:700; cursor:pointer; }
+
+  .m-chips { display:flex; gap:8px; padding:10px 14px 4px; overflow-x:auto; position:sticky; top:0; background:var(--cream); z-index:30; }
+  .m-chips::-webkit-scrollbar { display:none; }
+  .m-chip { flex-shrink:0; background:#fff; border:1px solid #e5dcd2; font-size:11.5px; color:#6B5548; padding:5px 13px; border-radius:15px; cursor:pointer; }
+  .m-chip.active { background:var(--red); border-color:var(--red); color:#fff; font-weight:600; }
+
+  .m-dish-row { background:#fff; border-radius:12px; margin:10px 14px 0; padding:10px 12px; display:flex; align-items:center; gap:11px; box-shadow:0 2px 6px rgba(190,150,120,.06); }
+  .m-dish-row .md-img { width:52px; height:52px; border-radius:10px; object-fit:cover; flex-shrink:0; }
+  .m-dish-row .md-img-ph { width:52px; height:52px; border-radius:10px; flex-shrink:0; display:flex; align-items:center; justify-content:center; font-size:24px; background:linear-gradient(135deg,#fdeee2,#f9dfc8); }
+  .m-dish-row .md-info { flex:1; min-width:0; }
+  .m-dish-row .md-name { font-size:13.5px; font-weight:800; color:var(--ink); }
+  .m-dish-row .md-meta { font-size:10.5px; color:var(--muted); margin-top:3px; }
+  .m-dish-row .md-meta b { color:var(--red); }
+  .m-dish-row .md-op { display:flex; flex-direction:column; align-items:flex-end; gap:7px; }
+  .switch { width:38px; height:21px; background:#D8CEC4; border-radius:12px; position:relative; cursor:pointer; transition:background .2s; display:inline-block; vertical-align:middle; flex-shrink:0; }
+  .switch::after { content:""; position:absolute; top:2px; left:2px; width:17px; height:17px; background:#fff; border-radius:50%; transition:left .2s; box-shadow:0 1px 3px rgba(0,0,0,.2); }
+  .switch.on { background:#2FA84F; }
+  .switch.on::after { left:19px; }
+  .m-edit-btn { font-size:11px; color:var(--red); border:1px solid #F5C6BE; background:#FFF6F3; padding:3px 10px; border-radius:10px; cursor:pointer; font-weight:700; }
+
+  .m-order-card { background:#fff; border-radius:12px; margin:10px 14px 0; padding:12px 13px; box-shadow:0 2px 6px rgba(190,150,120,.06); }
+  .m-order-card .mo-head { display:flex; justify-content:space-between; align-items:center; }
+  .m-order-card .mo-no { font-size:13px; font-weight:800; color:var(--gold); }
+  .m-order-card .mo-type { font-size:10.5px; color:var(--muted); margin-left:7px; font-weight:400; }
+  .m-order-card .mo-items { font-size:11.5px; color:#6B5548; margin:7px 0 9px; line-height:1.55; }
+  .m-order-card .mo-foot { display:flex; justify-content:space-between; align-items:center; }
+  .m-order-card .mo-total { font-size:12px; color:var(--muted); }
+  .m-order-card .mo-total b { color:var(--red); font-size:15px; }
+  .m-act { background:linear-gradient(90deg,#FF7A45,var(--red)); color:#fff; border:none; font-size:12px; font-weight:700; padding:7px 16px; border-radius:15px; cursor:pointer; }
+  .m-act.ghost { background:#F6EFE8; color:var(--ink); }
+
+  .zone-input-row { display:flex; align-items:center; gap:10px; padding:11px 0; border-bottom:1px solid #faf4ec; }
+  .zone-input-row:last-child { border-bottom:none; }
+  .zone-input-row .zi-name { flex:1; font-size:13.5px; font-weight:700; color:var(--ink); }
+  .zone-input-row .zi-name small { display:block; font-size:10px; color:var(--muted); font-weight:400; margin-top:2px; }
+  .zone-input-row input { width:76px; border:1.5px solid #EFE3D7; border-radius:9px; height:34px; text-align:center; font-size:14px; font-weight:700; color:var(--red); background:#FDFBF8; }
+  .m-save { display:block; width:calc(100% - 28px); margin:14px 14px 24px; background:linear-gradient(90deg,#FF7A45,var(--red)); color:#fff; border:none; height:44px; border-radius:22px; font-size:14.5px; font-weight:700; cursor:pointer; }
+
+  .m-form { padding:4px 14px 0; }
+  .m-form .f-row { background:#fff; border-radius:12px; padding:13px 14px; margin-top:10px; box-shadow:0 2px 6px rgba(190,150,120,.06); }
+  .m-form .f-row label { display:block; font-size:10.5px; color:var(--muted); margin-bottom:6px; }
+  .m-form .f-row input, .m-form .f-row textarea { width:100%; border:1px solid #EFE3D7; border-radius:9px; height:38px; padding:0 11px; font-size:13.5px; background:#FDFBF8; color:var(--ink); }
+  .m-form .f-row textarea { height:auto; padding:10px 11px; }
+  .m-form .f-row input:focus, .m-form .f-row textarea:focus { outline:none; border-color:var(--red); }
+  .m-form .f-switch { display:flex; align-items:center; justify-content:space-between; }
+  .m-form .f-switch .fs-t { font-size:13.5px; font-weight:700; color:var(--ink); }
+  .m-form .f-switch .fs-t small { display:block; font-size:10px; color:var(--muted); font-weight:400; margin-top:2px; }
+  .m-sec-t { font-size:13px; font-weight:800; color:#B3441F; margin:16px 14px 0; display:flex; align-items:center; gap:6px; }
+
+  .m-member-row { display:flex; align-items:center; gap:11px; padding:12px 16px; border-bottom:1px solid #faf4ec; }
+  .m-member-row:last-child { border-bottom:none; }
+  .m-member-row .mm-ava { width:38px; height:38px; border-radius:50%; background:linear-gradient(135deg,#fdeee2,#f9dfc8); display:flex; align-items:center; justify-content:center; font-size:18px; flex-shrink:0; }
+  .m-member-row .mm-info { flex:1; min-width:0; }
+  .m-member-row .mm-name { font-size:13px; font-weight:800; color:var(--ink); }
+  .m-member-row .mm-meta { font-size:10px; color:var(--muted); margin-top:2px; }
+  .m-member-row .mm-pts { text-align:right; }
+  .m-member-row .mm-pts b { font-size:14px; color:var(--red); }
+  .m-member-row .mm-pts small { display:block; font-size:9.5px; color:var(--muted); }
+
+  .m-bar-chart { display:flex; align-items:flex-end; gap:9px; height:120px; padding:6px 4px 0; }
+  .m-bar-chart .bar { flex:1; display:flex; flex-direction:column; align-items:center; justify-content:flex-end; gap:5px; height:100%; }
+  .m-bar-chart .bar .b-val { font-size:8.5px; color:var(--muted); }
+  .m-bar-chart .bar .b-col { width:100%; max-width:24px; background:linear-gradient(180deg,#FF9B6A,var(--red)); border-radius:5px 5px 0 0; }
+  .m-bar-labels { display:flex; gap:9px; padding:7px 4px 0; }
+  .m-bar-labels span { flex:1; text-align:center; font-size:9px; color:var(--muted); }
+  .m-top-row { display:flex; align-items:center; font-size:12px; color:var(--ink); padding:9px 0; border-bottom:1px solid #faf4ec; }
+  .m-top-row:last-child { border-bottom:none; }
+  .m-top-row .mt-rank { width:26px; font-weight:800; color:var(--gold); }
+  .m-top-row .mt-name { flex:1; }
+  .m-top-row .mt-num { color:var(--muted); font-size:11px; margin-right:12px; }
+  .m-top-row .mt-amt { color:var(--red); font-weight:800; width:64px; text-align:right; }
+
+  .ml-wrap { padding:70px 32px 0; text-align:center; }
+  .ml-logo { width:76px; height:76px; border-radius:22px; background:linear-gradient(135deg,#3A2A22,#7A3B26); margin:0 auto 14px; display:flex; align-items:center; justify-content:center; font-size:36px; }
+  .ml-wrap h2 { font-size:19px; color:var(--ink); }
+  .ml-sub { font-size:11.5px; color:var(--muted); margin:7px 0 30px; }
+  .ml-input { display:flex; align-items:center; background:#F6EFE8; border-radius:11px; height:46px; padding:0 13px; margin-bottom:12px; gap:9px; }
+  .ml-input input { flex:1; border:none; background:transparent; font-size:14px; color:var(--ink); }
+  .ml-input input:focus { outline:none; }
+  .ml-code { background:var(--red); color:#fff; border:none; font-size:11.5px; padding:6px 11px; border-radius:9px; cursor:pointer; font-weight:700; flex-shrink:0; }
+  .ml-btn { width:100%; background:linear-gradient(90deg,#FF7A45,var(--red)); color:#fff; border:none; height:46px; border-radius:23px; font-size:15px; font-weight:700; cursor:pointer; margin-top:8px; }
+  .ml-note { font-size:10.5px; color:var(--muted); margin-top:18px; line-height:1.7; }
+
+  .toast { position:absolute; left:50%; bottom:120px; transform:translateX(-50%); background:rgba(30,20,16,.85); color:#fff; font-size:12.5px; padding:9px 18px; border-radius:18px; z-index:200; opacity:0; pointer-events:none; transition:opacity .25s; }
+  .toast.show { opacity:1; }
+
+  .proto-tips { margin-top:26px; background:#1f1815; border:1px solid #3a2f29; border-radius:14px; padding:16px 22px; max-width:880px; }
+  .proto-tips h4 { color:#F5A623; font-size:13px; margin-bottom:8px; }
+  .proto-tips p { color:#b09a8d; font-size:12px; line-height:1.9; }
+  .proto-tips b { color:#e8ddd4; }
+</style>
+</head>
+<body>
+
+<div class="proto-header">
+  <div class="proto-title">辣想想啵啵鱼<span>HMC华茂中心F1 · 交互原型</span></div>
+  <div class="proto-note">锅底含主食 · 配菜四档分区 · 会员积分 · 老带新</div>
+</div>
+
+<div class="proto-stage" id="view-app">
+  <div class="phone">
+    <div class="screen">
+      <div class="statusbar"><span>14:08</span><span class="sicons">📶 🛜 🔋</span></div>
+      <div class="navbar" id="navbar">
+        <span class="nback" id="nav-back" onclick="navBack()" style="visibility:hidden">‹</span>
+        <span class="ntitle" id="nav-title">辣想想啵啵鱼</span>
+        <span class="nright"><span class="capsule">⋯ ⊙</span></span>
+      </div>
+      <div class="screen-body" id="screen-body">
+
+        <!-- ========== 首页（V1.3） ========== -->
+        <div class="page active" id="page-home">
+          <!-- ① 广告轮播 -->
+          <div class="banner-wrap">
+            <div class="banner-track" id="banner-track"></div>
+            <div class="banner-dots" id="banner-dots"></div>
+            <div class="store-tag">📍 HMC华茂中心F1</div>
+            <div class="open-tag" id="home-open-tag">● 营业中</div>
+          </div>
+          <!-- ② 活动通知 -->
+          <div class="notice-bar" onclick="openNotices()"><span class="n-ico">📢</span><span class="n-txt"><span class="n-vtrack" id="home-notice"></span></span><span style="color:#D8C8BB">›</span></div>
+          <!-- ③ 账户余额和积分 -->
+          <div class="asset-strip">
+            <div class="as-cell" onclick="showPage('page-points', {title:'我的积分', back:true})"><div class="as-v" id="home-pts">0</div><div class="as-l">我的积分</div></div>
+            <div class="as-div"></div>
+            <div class="as-cell" onclick="showPage('page-recharge', {title:'账户充值', back:true})"><div class="as-v" id="home-balance">0.00元</div><div class="as-l">余额·充值</div></div>
+            <div class="as-div"></div>
+            <div class="as-cell" onclick="toast('演示：我的优惠券')"><div class="as-v" id="home-coupons">0</div><div class="as-l">优惠券</div></div>
+            <div class="as-cta" onclick="showPage('page-member', {title:'会员中心', back:true})">会员中心 ›</div>
+          </div>
+          <!-- ④ 就餐方式 -->
+          <div class="eat-strip">
+            <div class="es-title">请选择就餐方式（结算时可修改）</div>
+            <div class="es-opts">
+              <div class="es-opt sel" data-type="堂食" onclick="pickEatHome('堂食')">🍽️ 堂食<span class="es-sub">店内现做</span></div>
+              <div class="es-opt" data-type="自提" onclick="pickEatHome('自提')">🛍️ 自提<span class="es-sub">凭号取餐</span></div>
+              <div class="es-opt" data-type="外送" onclick="pickEatHome('外送')">🛵 外送<span class="es-sub" id="home-fee-hint">配送费 3.00元</span></div>
+            </div>
+          </div>
+          <!-- ⑤ 活动套餐 -->
+          <div class="sec">
+            <div class="sec-head"><h3><em>限时优惠</em>活动套餐</h3><span class="more" onclick="gotoMenu('锅底')">去凑单 ›</span></div>
+          </div>
+          <div class="pack-scroll" id="home-packs-act"></div>
+          <!-- ⑥ 热闹套餐 -->
+          <div class="sec">
+            <div class="sec-head"><h3><em>人气之选</em>热闹套餐 · 多人聚</h3><span class="more" onclick="gotoMenu('锅底')">去凑单 ›</span></div>
+          </div>
+          <div class="pack-scroll" id="home-packs-hot"></div>
+
+          <div class="sec">
+            <div class="sec-head"><h3><em>到店自选</em>配菜柜 · 饮料柜</h3><span class="more" onclick="gotoMenu('配菜柜')">去选购 ›</span></div>
+          </div>
+          <div class="entry-row">
+            <div class="entry-card" onclick="gotoMenu('配菜柜')">
+              <img src="../素材/微信图片_20261020135840_49_6.jpg" alt="">
+              <div class="e-mask"><div class="e-t">自选配菜柜</div><div class="e-s" id="entry-sides-sub">2/3/4/10 元分区 · 按份自选</div></div>
+            </div>
+            <div class="entry-card" onclick="gotoMenu('饮料')">
+              <img src="../素材/微信图片_20261020135842_52_6.jpg" alt="">
+              <div class="e-mask"><div class="e-t">饮料柜</div><div class="e-s">可乐 / 雪碧 / 芬达 / 醒目</div></div>
+            </div>
+          </div>
+
+          <div class="home-foot" id="home-foot-info">营业时间 09:00 - 22:00 ｜ 门店电话 023-XXXX-XXXX<br>辣想想啵啵鱼 · 一口就入迷 🐟</div>
+        </div>
+
+        <!-- ========== 点餐（三段式） ========== -->
+        <div class="page" id="page-menu">
+          <div class="menu-topbar">
+            <div class="menu-search">🔍 搜索锅底 / 配菜 / 饮料</div>
+          </div>
+          <div class="menu-wrap">
+            <div class="cat-rail" id="cat-rail"></div>
+            <div class="dish-list" id="dish-list"></div>
+          </div>
+        </div>
+
+        <!-- ========== 确认订单 ========== -->
+        <div class="page" id="page-checkout">
+          <div class="co-block">
+            <div class="cb-title">就餐方式</div>
+            <div class="eat-row">
+              <div class="eat-opt sel" data-type="堂食" onclick="pickEat('堂食')"><div class="e-ico">🍽️</div><div class="e-t">堂食</div><div class="e-s">扫码点餐</div></div>
+              <div class="eat-opt" data-type="自提" onclick="pickEat('自提')"><div class="e-ico">🛍️</div><div class="e-t">到店自提</div><div class="e-s">凭号取餐</div></div>
+              <div class="eat-opt" data-type="外送" onclick="pickEat('外送')"><div class="e-ico">🛵</div><div class="e-t">外送</div><div class="e-s" id="co-fee-hint">配送费 3.00元</div></div>
+            </div>
+            <input class="co-input" id="table-no" placeholder="请输入桌号（堂食必填，如 12）">
+            <input class="co-input" id="co-phone" placeholder="手机号（自提/外送必填）">
+            <textarea class="co-input" placeholder="口味备注：少辣 / 不要葱 / 多加粉条…"></textarea>
+          </div>
+          <div class="co-block">
+            <div class="cb-title">商品清单</div>
+            <div id="co-items"></div>
+            <div class="co-sum" style="border:none;margin:0"><span>商品合计</span><span id="co-subtotal">0.00元</span></div>
+          </div>
+          <div class="co-block">
+            <div class="cb-title">积分抵扣</div>
+            <div id="points-inner"></div>
+          </div>
+          <div class="co-block" id="co-member-block"></div>
+          <div class="co-block">
+            <div class="cb-title">金额明细</div>
+            <div class="co-sum" style="border:none;margin:0;padding:5px 0"><span>配送费</span><span id="co-fee">免配送费</span></div>
+            <div class="co-sum"><span>会员优惠（<span id="co-disc-txt">88</span> 折）</span><span id="co-member" style="color:#2FA84F;font-weight:700">-0.00元</span></div>
+            <div class="co-sum" id="co-deal-row" style="display:none"><span id="co-deal-label">会员日赠品</span><span id="co-deal" style="color:#2FA84F;font-weight:700">-0.00元</span></div>
+            <div class="co-sum"><span>积分抵扣</span><span id="co-deduct" style="color:#2FA84F;font-weight:700">-0.00元</span></div>
+            <div class="co-sum"><span>应付合计</span><b id="co-total">0.00元</b></div>
+          </div>
+          <div class="co-block" style="font-size:11px;color:var(--muted);line-height:1.7">
+            💡 支付方式：微信支付（demo 模拟）｜ 门店电话 <span id="co-store-phone">023-XXXX-XXXX</span>
+          </div>
+          <div class="pay-bar">
+            <div class="p-total"><small>待支付</small><b id="pay-total">0.00元</b></div>
+            <button id="pay-btn" onclick="pay()">💚 微信支付</button>
+          </div>
+        </div>
+
+        <!-- ========== 订单 ========== -->
+        <div class="page" id="page-orders">
+          <div class="ord-tabs" id="ord-tabs"></div>
+          <div id="ord-list"></div>
+        </div>
+
+        <!-- ========== 订单详情 ========== -->
+        <div class="page" id="page-order-detail">
+          <div class="od-status">
+            <div class="os-main" id="od-main">制作中</div>
+            <div class="os-sub" id="od-sub">师傅正在烹制，请稍候～</div>
+          </div>
+          <div class="od-timeline" id="od-timeline"></div>
+          <div class="co-block" style="margin-top:6px">
+            <div class="cb-title">商品明细</div>
+            <div id="od-items"></div>
+            <div class="co-sum" style="border:none;margin:0;padding:5px 0"><span>积分抵扣</span><span id="od-deduct" style="color:#2FA84F">-0.00元</span></div>
+            <div class="co-sum"><span>实付金额</span><b id="od-total">0.00元</b></div>
+          </div>
+          <div class="co-block">
+            <div class="cb-title">订单信息</div>
+            <div class="co-item"><span class="co-item-l">取餐号</span><b id="od-no">-</b></div>
+            <div class="co-item"><span class="co-item-l">就餐方式</span><b id="od-type">-</b></div>
+            <div class="co-item"><span class="co-item-l">桌号 / 联系</span><b id="od-contact">-</b></div>
+            <div class="co-item"><span class="co-item-l">本单积分</span><b id="od-pts" style="color:#2FA84F">-</b></div>
+            <div class="co-item"><span class="co-item-l">下单时间</span><b id="od-time">-</b></div>
+          </div>
+          <div style="text-align:center; margin:16px 0"><span class="oc-btn" style="display:inline-block; padding:9px 26px; border:1.5px solid var(--red); color:var(--red); border-radius:20px; font-size:13px; font-weight:700" onclick="showTab('page-orders', document.querySelector('.tab[data-page=page-orders]'))">再来一单</span></div>
+        </div>
+
+        <!-- ========== 我的（会员中心） ========== -->
+        <div class="page" id="page-profile">
+          <div class="me-head">
+            <div class="me-avatar" id="me-ava">🐟</div>
+            <div>
+              <div class="me-name" id="me-name">微信用户</div>
+              <div class="me-sub" id="me-sub">未绑定手机号 · 登录即享会员积分</div>
+            </div>
+          </div>
+          <div class="member-stats">
+            <div class="mst" onclick="showPage('page-points', {title:'我的积分', back:true})"><div class="mst-v" id="mst-pts">0</div><div class="mst-l">积分余额</div></div>
+            <div class="mst" onclick="toast('演示：我的优惠券（含新人券）')"><div class="mst-v" id="mst-coupon">2</div><div class="mst-l">优惠券</div></div>
+            <div class="mst" onclick="showPage('page-invite', {title:'邀请好友', back:true})"><div class="mst-v" id="mst-inv">0</div><div class="mst-l">邀请好友</div></div>
+          </div>
+          <div class="me-list">
+            <div class="me-row invite-row" onclick="showPage('page-invite', {title:'邀请好友 · 老带新', back:true})">
+              <span class="m-ico">🎁</span>
+              <span class="m-t">邀请好友，双方有礼<span style="display:block;font-size:10px;color:#D98A7E;font-weight:400;margin-top:2px">10.00元新人券，您得 100 积分</span></span>
+              <span class="m-arrow">›</span>
+            </div>
+            <div class="me-row" onclick="showPage('page-member', {title:'会员中心', back:true})"><span class="m-ico">👑</span><span class="m-t">会员特权</span><span class="m-tag" id="me-member-tag">已开通 · 88折</span><span class="m-arrow">›</span></div>
+            <div class="me-row" onclick="showPage('page-recharge', {title:'账户充值', back:true})"><span class="m-ico">💰</span><span class="m-t">余额 · 充值</span><span class="m-tag" id="me-balance-tag">26.50元</span><span class="m-arrow">›</span></div>
+            <div class="me-row" onclick="showPage('page-points', {title:'我的积分', back:true})"><span class="m-ico">⭐</span><span class="m-t">我的积分</span><span class="m-tag">消费得积分 · 抵现</span><span class="m-arrow">›</span></div>
+            <div class="me-row" onclick="toast('演示：我的优惠券（含新人券）')"><span class="m-ico">🎟️</span><span class="m-t">我的优惠券</span><span class="m-arrow">›</span></div>
+            <div class="me-row" onclick="toast('演示：收货地址管理')"><span class="m-ico">📍</span><span class="m-t">收货地址</span><span class="m-arrow">›</span></div>
+            <div class="me-row" onclick="toast('演示：拨打门店电话')"><span class="m-ico">📞</span><span class="m-t">联系门店</span><span class="m-tag" id="me-store-phone">023-XXXX-XXXX</span><span class="m-arrow">›</span></div>
+            <div class="me-row" onclick="toast('演示：播放品牌宣传片')"><span class="m-ico">🎬</span><span class="m-t">品牌故事（宣传片）</span><span class="m-arrow">›</span></div>
+            <div class="me-row merchant" onclick="showPage('page-merchant-login')">
+              <span class="m-ico">🏪</span>
+              <span class="m-t">商家管理<span class="m-sub">菜品配置 · 订单管理 · 营销与会员（店主入口）</span></span>
+              <span class="m-arrow">›</span>
+            </div>
+          </div>
+          <div class="me-login" id="me-login-btn" onclick="mockLogin()">微信一键登录（授权手机号即成为会员）</div>
+        </div>
+
+        <!-- ========== 登录 ========== -->
+        <div class="page" id="page-login">
+          <div class="login-page">
+            <div class="login-logo">🐟</div>
+            <h2>辣想想啵啵鱼</h2>
+            <div class="lp-sub">HMC华茂中心F1 · 一口就入迷</div>
+            <button class="wx-btn" onclick="mockLogin()">💬 微信一键登录</button>
+            <div class="lp-phone">📱 授权手机号 138****8888 ›</div>
+          </div>
+        </div>
+
+        <!-- ========== 积分明细 ========== -->
+        <div class="page" id="page-points">
+          <div class="pts-hero">
+            <div class="ph-l">当前积分</div>
+            <div class="ph-v" id="pts-balance">0<small> 分</small></div>
+            <div class="ph-rule">📖 规则：消费 1 元得 1 积分 ｜ 20 积分 = 1 元，结算时可抵扣<br>🎁 邀请好友完成首单，另得 100 积分/人</div>
+          </div>
+          <div class="me-list" style="margin-top:14px">
+            <div class="pt-record"><span class="pr-t">下单消费获得<small>订单 A032 · 外送</small></span><span class="pr-v pr-plus">+68</span></div>
+            <div class="pt-record"><span class="pr-t">邀请奖励<small>好友「微信用户_7788」完成首单</small></span><span class="pr-v pr-plus">+500</span></div>
+            <div class="pt-record"><span class="pr-t">下单消费获得<small>订单 A028 · 堂食 12 号桌</small></span><span class="pr-v pr-plus">+96</span></div>
+            <div class="pt-record"><span class="pr-t">积分抵扣<small>订单 A021 · 抵扣 3.20 元</small></span><span class="pr-v pr-minus">-320</span></div>
+            <div class="pt-record"><span class="pr-t">下单消费获得<small>订单 A019 · 自提</small></span><span class="pr-v pr-plus">+46</span></div>
+          </div>
+          <div style="text-align:center;font-size:10.5px;color:var(--muted);padding:16px 0 24px">仅显示最近 5 条 · 完整明细见正式版</div>
+        </div>
+
+        <!-- ========== 账户充值 ========== -->
+        <div class="page" id="page-recharge">
+          <div class="rc-hero">
+            <div class="ph-l">账户余额（元）</div>
+            <div class="ph-v" id="rc-balance">0</div>
+            <div class="ph-rule">💳 余额可用于点餐结算 · 不找零 · 可开发票</div>
+          </div>
+          <div class="m-sec-t" style="margin:16px 14px 8px" id="rc-act-title">🎁 充值优惠</div>
+          <div class="rc-tiers" id="rc-tiers"></div>
+          <div class="m-form" style="margin:0 14px">
+            <div class="f-row"><label>自定义金额（元）</label><input id="rc-custom" type="number" placeholder="如 66" oninput="pickRc(-1)"></div>
+          </div>
+          <div style="text-align:center;font-size:10.5px;color:var(--muted);padding:2px 14px 10px" id="rc-tip">充值后余额长期有效</div>
+          <button class="m-save" onclick="doRecharge()">💚 微信支付 · 立即充值</button>
+          <div class="m-sec-t" style="margin:18px 14px 8px">📋 充值记录</div>
+          <div class="me-list" id="rc-logs" style="margin:0 14px"></div>
+        </div>
+
+        <!-- ========== 会员中心 ========== -->
+        <div class="page" id="page-member">
+          <div class="mem-hero">
+            <div class="mh-crown">👑</div>
+            <div class="mh-t" id="mem-status">已开通会员</div>
+            <div class="mh-s" id="mem-exp">有效期至 2026-11-20</div>
+            <div class="mh-btn" id="mem-btn" onclick="buyMember()">续费 · 8.00元/月</div>
+          </div>
+          <div class="m-sec-t" style="margin:16px 14px 8px">✨ 会员权益</div>
+          <div class="me-list" id="mem-benefits" style="margin:0 14px"></div>
+          <div class="m-sec-t" style="margin:18px 14px 8px">🎁 本周会员日</div>
+          <div class="me-list" id="mem-week" style="margin:0 14px"></div>
+          <div style="text-align:center;font-size:10.5px;color:var(--muted);padding:14px 0 24px" id="mem-foot">会员月费 8.00元/月 · 随时取消 · 权益由门店配置</div>
+        </div>
+
+        <!-- ========== 邀请好友（老带新） ========== -->
+        <div class="page" id="page-invite">
+          <div class="inv-banner">
+            <div class="ib-ico">🎁</div>
+            <div class="ib-t">邀请好友 · 双方有礼</div>
+            <div class="ib-s">您的好友完成首单后，双方奖励立即到账</div>
+          </div>
+          <div class="inv-code">
+            <div class="ic-l">我的专属邀请码</div>
+            <div class="ic-v" id="inv-code">BB8888</div>
+            <div style="display:flex; gap:10px; justify-content:center">
+              <span class="pt-btn" style="font-size:12px;color:var(--red);border:1px solid #F5C6BE;background:#FFF6F3;padding:7px 16px;border-radius:16px;cursor:pointer;font-weight:700" onclick="toast('邀请码已复制')">复制邀请码</span>
+              <span class="pt-btn" style="font-size:12px;color:#fff;border:none;background:linear-gradient(90deg,#FF7A45,var(--red));padding:7px 16px;border-radius:16px;cursor:pointer;font-weight:700" onclick="toast('演示：生成邀请海报 / 分享给微信好友')">立即邀请好友</span>
+            </div>
+          </div>
+          <div class="inv-steps">
+            <div class="is-t">怎么玩</div>
+            <div class="is-item"><span class="is-n">1</span><span>把邀请码或邀请海报分享给好友，好友注册时填写即绑定（<b>仅一层下线</b>）</span></div>
+            <div class="is-item"><span class="is-n">2</span><span>好友完成首单后：<b>好友得 10.00元新人券</b>，<b>您得 100 积分</b></span></div>
+            <div class="is-item"><span class="is-n">3</span><span>积分可在结算时抵扣货款，100 积分 = 1 元</span></div>
+            <div class="is-note">⚠️ 层级说明：A 邀请 B，A 获得 B 的首单奖励；B 邀请 C 时仅 B 获得奖励，A 不产生二级收益。同一手机号/设备仅可被邀请一次。</div>
+          </div>
+          <div class="me-list" style="margin-top:14px">
+            <div style="padding:13px 16px 4px; font-size:13.5px; font-weight:800; color:var(--ink)">我的邀请记录（<span id="inv-count">3</span> 人）</div>
+            <div id="inv-records"></div>
+          </div>
+        </div>
+
+        <!-- ========== 商家端 · 登录 ========== -->
+        <div class="page" id="page-merchant-login">
+          <div class="ml-wrap">
+            <div class="ml-logo">🏪</div>
+            <h2>商家管理端</h2>
+            <div class="ml-sub">辣想想啵啵鱼 · HMC华茂中心F1</div>
+            <div class="ml-input">📱 <input id="ml-phone" placeholder="店主手机号" value="138 8888 8888"></div>
+            <div class="ml-input">🔑 <input id="ml-code" placeholder="验证码" value="8888"><button class="ml-code" onclick="toast('演示：验证码已发送')">获取验证码</button></div>
+            <button class="ml-btn" onclick="merchantLogin()">进入商家端</button>
+            <div class="ml-note">仅店主手机号可登录（演示环境任意输入均可）<br>进入后可管理菜品、订单、配菜柜、营销与会员</div>
+          </div>
+        </div>
+
+        <!-- ========== 商家端 · 工作台 ========== -->
+        <div class="page" id="page-merchant-home">
+          <div class="merchant-banner">
+            <div class="mb-hello">下午好，店主 👋</div>
+            <div class="mb-store">辣想想啵啵鱼 <span class="mb-open" id="mb-open-tag">营业中</span></div>
+          </div>
+          <div class="m-stat-row">
+            <div class="m-stat"><div class="ms-v">1,286.00元</div><div class="ms-l">今日营业额</div></div>
+            <div class="m-stat"><div class="ms-v">38</div><div class="ms-l">今日订单</div></div>
+            <div class="m-stat"><div class="ms-v" id="mb-wait-count">2</div><div class="ms-l">待接单</div></div>
+            <div class="m-stat"><div class="ms-v">33.80元</div><div class="ms-l">客单价</div></div>
+          </div>
+          <div class="m-panel">
+            <div class="mp-head"><span class="mp-t">⏳ 待处理订单</span><span class="mp-more" onclick="showPage('page-merchant-orders', {title:'订单管理', back:true})">全部 ›</span></div>
+            <div id="mb-pending"></div>
+          </div>
+          <div class="m-panel">
+            <div class="mp-head"><span class="mp-t">常用功能</span></div>
+            <div class="m-grid">
+              <div class="mg" onclick="showPage('page-merchant-dishes', {title:'菜品管理', back:true})"><div class="mg-ico">🍲</div><div class="mg-t">菜品管理</div></div>
+              <div class="mg" onclick="showPage('page-merchant-orders', {title:'订单管理', back:true})"><div class="mg-ico">🧾</div><div class="mg-t">订单管理</div></div>
+              <div class="mg" onclick="showPage('page-merchant-cabinet', {title:'配菜柜设置', back:true})"><div class="mg-ico">🥬</div><div class="mg-t">配菜柜</div></div>
+              <div class="mg" onclick="showPage('page-merchant-mkt', {title:'营销设置', back:true})"><div class="mg-ico">🎯</div><div class="mg-t">营销设置</div></div>
+              <div class="mg" onclick="showPage('page-merchant-recharge', {title:'充值活动', back:true})"><div class="mg-ico">💰</div><div class="mg-t">充值活动</div></div>
+              <div class="mg" onclick="showPage('page-merchant-members', {title:'会员管理', back:true})"><div class="mg-ico">👥</div><div class="mg-t">会员管理</div></div>
+              <div class="mg" onclick="showPage('page-merchant-stats', {title:'经营数据', back:true})"><div class="mg-ico">📊</div><div class="mg-t">经营数据</div></div>
+              <div class="mg" onclick="showPage('page-merchant-settings', {title:'门店设置', back:true})"><div class="mg-ico">⚙️</div><div class="mg-t">门店设置</div></div>
+              <div class="mg" onclick="exitMerchant()"><div class="mg-ico">🚪</div><div class="mg-t">退出</div></div>
+            </div>
+          </div>
+          <div class="m-exit" onclick="exitMerchant()">退出商家端，返回顾客界面</div>
+        </div>
+
+        <!-- ========== 商家端 · 菜品管理 ========== -->
+        <div class="page" id="page-merchant-dishes">
+          <div class="m-chips" id="md-chips"></div>
+          <div id="md-list"></div>
+          <div style="text-align:center;font-size:10.5px;color:var(--muted);padding:16px 0 24px">修改价格 / 上下架后，顾客端即时生效 💡</div>
+        </div>
+
+        <!-- ========== 商家端 · 订单管理 ========== -->
+        <div class="page" id="page-merchant-orders">
+          <div class="m-chips" id="mo-chips"></div>
+          <div id="mo-list"></div>
+        </div>
+
+        <!-- ========== 商家端 · 配菜柜设置 ========== -->
+        <div class="page" id="page-merchant-cabinet">
+          <div class="m-panel" style="margin-top:12px">
+            <div class="mp-head"><span class="mp-t">分区单价（元/份）</span></div>
+            <div id="mc-zones"></div>
+          </div>
+          <div class="m-panel">
+            <div class="mp-head"><span class="mp-t">配菜上下架 / 售罄</span></div>
+            <div id="mc-items"></div>
+          </div>
+          <button class="m-save" onclick="saveCabinet()">保存，顾客端即时生效</button>
+        </div>
+
+        <!-- ========== 商家端 · 营销设置 ========== -->
+        <div class="page" id="page-merchant-mkt">
+          <div class="m-sec-t">⭐ 积分规则</div>
+          <div class="m-form">
+            <div class="f-row"><label>消费 1 元获得积分</label><input id="mk-earn" value="1"></div>
+            <div class="f-row"><label>多少积分抵 1 元</label><input id="mk-rate" value="100"></div>
+            <div class="f-row"><label>单笔最高抵扣商品金额比例（%）</label><input id="mk-max" value="50"></div>
+          </div>
+          <div class="m-sec-t">🎁 老带新规则（仅一层下线）</div>
+          <div class="m-form">
+            <div class="f-row"><label>新客奖励（新人券金额，元）</label><input id="mk-new" value="10"></div>
+            <div class="f-row"><label>邀请人奖励（积分）</label><input id="mk-inv" value="500"></div>
+            <div class="f-row"><label>防刷规则（固定）</label><input value="同一手机号/设备仅可被邀请一次" disabled style="color:var(--muted)"></div>
+          </div>
+          <div class="m-sec-t">👑 会员规则</div>
+          <div class="m-form">
+            <div class="f-row"><label>会员折扣（折，88 = 88 折）</label><input id="mk-disc" value="88"></div>
+            <div class="f-row"><label>单笔最高减免（元）</label><input id="mk-maxoff" value="5"></div>
+            <div class="f-row"><label>会员月费（元/月）</label><input id="mk-fee" value="8"></div>
+            <div class="f-row"><label>周一会员日抵扣额（元，0 = 关闭）</label><input id="mk-mon" value="3"></div>
+            <div class="f-row"><label>周三会员日抵扣额（元，0 = 关闭）</label><input id="mk-wed" value="5"></div>
+            <div class="f-row"><label>会员日说明（固定）</label><input value="会员日可抵 1 份限价内配菜或 1 瓶饮料" disabled style="color:var(--muted)"></div>
+          </div>
+          <button class="m-save" onclick="saveMkt()">保存，顾客端即时生效</button>
+        </div>
+
+        <!-- ========== 商家端 · 充值活动 ========== -->
+        <div class="page" id="page-merchant-recharge">
+          <div class="m-stat-row">
+            <div class="m-stat"><div class="ms-v">2,614.00元</div><div class="ms-l">累计充值</div></div>
+            <div class="m-stat"><div class="ms-v">214.00元</div><div class="ms-l">累计赠送</div></div>
+            <div class="m-stat"><div class="ms-v">23</div><div class="ms-l">充值人次</div></div>
+            <div class="m-stat"><div class="ms-v">114.00元</div><div class="ms-l">笔均充值</div></div>
+          </div>
+          <div class="m-form" style="margin-top:14px">
+            <div class="f-row f-switch">
+              <div class="fs-t">充值优惠开关<small>关闭后顾客端按实充到账、不显示赠送</small></div>
+              <span class="switch" id="rc-on" onclick="toggleRcOn()"></span>
+            </div>
+          </div>
+          <div class="m-sec-t">🎁 充值档位（充 X 送 Y）</div>
+          <div id="rc-tier-list"></div>
+          <div style="margin:4px 14px"><span class="oc-btn" style="display:inline-block;padding:9px 18px;border:1.5px dashed var(--red);color:var(--red);border-radius:20px;font-size:12.5px;font-weight:700;cursor:pointer" onclick="addRcTier()">＋ 添加档位</span></div>
+          <div style="text-align:center;font-size:10.5px;color:var(--muted);padding:8px 14px">最多 6 个档位 · 金额为整数元 · 顾客端首页/我的页展示</div>
+          <button class="m-save" onclick="saveRechargeMkt()">保存，顾客端即时生效</button>
+        </div>
+
+        <!-- ========== 商家端 · 会员管理 ========== -->
+        <div class="page" id="page-merchant-members">
+          <div class="m-stat-row">
+            <div class="m-stat"><div class="ms-v">326</div><div class="ms-l">会员总数</div></div>
+            <div class="m-stat"><div class="ms-v">5</div><div class="ms-l">今日新增</div></div>
+            <div class="m-stat"><div class="ms-v">12,860</div><div class="ms-l">累计发出积分</div></div>
+            <div class="m-stat"><div class="ms-v">42</div><div class="ms-l">邀请成单</div></div>
+          </div>
+          <div class="m-panel" style="margin-top:14px">
+            <div class="mp-head"><span class="mp-t">会员列表</span><span style="font-size:11px;color:var(--muted)">支持搜索手机号/昵称</span></div>
+            <div id="mm-list"></div>
+          </div>
+          <div style="text-align:center;font-size:10.5px;color:var(--muted);padding:12px 0 24px">点击会员可查看详情并人工调整积分（留操作记录）</div>
+        </div>
+
+        <!-- ========== 商家端 · 门店设置 ========== -->
+        <div class="page" id="page-merchant-settings">
+          <div class="m-form">
+            <div class="f-row f-switch">
+              <div class="fs-t">营业开关<small>打烊后顾客端暂停接单</small></div>
+              <span class="switch on" id="set-open"></span>
+            </div>
+            <div class="f-row"><label>营业时间</label><input id="set-hours" value="09:00 - 22:00"></div>
+            <div class="f-row"><label>起送价（元）</label><input id="set-min" value="20"></div>
+            <div class="f-row"><label>外送配送费（元）</label><input id="set-fee" value="3"></div>
+            <div class="f-row"><label>门店电话</label><input id="set-phone" value="023-XXXX-XXXX"></div>
+            <div class="f-row"><label>门店地址</label><input id="set-addr" value="HMC华茂中心 F1"></div>
+            <div class="f-row"><label>首页公告（顾客端滚动展示）</label><textarea id="set-notice">今日鲜鱼已到店！霸王辣啵啵鱼第二份锅底半价，欢迎下单～</textarea></div>
+          </div>
+          <button class="m-save" onclick="saveSettings()">保存设置</button>
+        </div>
+
+        <!-- ========== 商家端 · 经营数据 ========== -->
+        <div class="page" id="page-merchant-stats">
+          <div class="m-stat-row">
+            <div class="m-stat"><div class="ms-v">1,286.00元</div><div class="ms-l">今日营业额</div></div>
+            <div class="m-stat"><div class="ms-v">38</div><div class="ms-l">订单</div></div>
+            <div class="m-stat"><div class="ms-v">33.80元</div><div class="ms-l">客单价</div></div>
+            <div class="m-stat"><div class="ms-v">0</div><div class="ms-l">退款</div></div>
+          </div>
+          <div class="m-panel">
+            <div class="mp-head"><span class="mp-t">近 7 日营业额（元）</span></div>
+            <div class="m-bar-chart" id="ms-chart"></div>
+            <div class="m-bar-labels"><span>10/14</span><span>10/15</span><span>10/16</span><span>10/17</span><span>10/18</span><span>10/19</span><span>10/20</span></div>
+          </div>
+          <div class="m-panel">
+            <div class="mp-head"><span class="mp-t">热销 Top 5</span></div>
+            <div class="m-top-row"><span class="mt-rank">🥇</span><span class="mt-name">霸王辣啵啵鱼（含主食）</span><span class="mt-num">26 锅</span><span class="mt-amt">1,508.00元</span></div>
+            <div class="m-top-row"><span class="mt-rank">🥈</span><span class="mt-name">川味啵啵鱼（含主食）</span><span class="mt-num">21 锅</span><span class="mt-amt">1,176.00元</span></div>
+            <div class="m-top-row"><span class="mt-rank">🥉</span><span class="mt-name">配菜柜·4元区</span><span class="mt-num">74 份</span><span class="mt-amt">296.00元</span></div>
+            <div class="m-top-row"><span class="mt-rank">4</span><span class="mt-name">番茄啵啵鱼（含主食）</span><span class="mt-num">12 锅</span><span class="mt-amt">624.00元</span></div>
+            <div class="m-top-row"><span class="mt-rank">5</span><span class="mt-name">可口可乐</span><span class="mt-num">31 瓶</span><span class="mt-amt">124.00元</span></div>
+          </div>
+        </div>
+
+      </div><!-- /screen-body -->
+
+      <!-- 购物车悬浮条 -->
+      <div class="cart-bar" id="cart-bar">
+        <div class="cb-icon" onclick="toggleCart(true)">🛒<span class="cb-badge" id="cart-badge">0</span></div>
+        <div class="cb-total"><b id="cart-total">0.00元</b><small id="cart-hint">购物车是空的</small></div>
+        <button class="cb-add" onclick="addMore()">加菜</button>
+        <button class="cb-btn disabled" id="cart-btn" onclick="goCheckout()">去结算</button>
+      </div>
+
+      <!-- 底部 Tab -->
+      <div class="tabbar" id="tabbar">
+        <div class="tab active" data-page="page-menu" onclick="showTab('page-menu', this)"><span class="ico">🍲</span>点餐</div>
+        <div class="tab" data-page="page-orders" onclick="showTab('page-orders', this)"><span class="ico">🧾</span>订单</div>
+        <div class="tab" data-page="page-profile" onclick="showTab('page-profile', this)"><span class="ico">👤</span>我的</div>
+      </div>
+
+      <!-- 遮罩 & 弹层 -->
+      <div class="mask" id="mask" onclick="closeAll()"></div>
+
+      <!-- 锅底主食选择弹层 -->
+      <div class="sheet" id="staple-sheet">
+        <div class="sh-head">
+          <img class="sh-img" id="st-img" src="" alt="">
+          <div style="flex:1">
+            <div class="sh-name" id="st-name"></div>
+            <div class="sh-desc" id="st-desc"></div>
+            <div class="sh-price" id="st-price"></div>
+          </div>
+        </div>
+        <div class="opt-group"><div class="og-t">选择主食（2 人份 · 三选一 · 随锅底赠送）</div><div class="opt-row" id="st-opts"></div></div>
+        <div class="opt-group"><div class="og-t">数量（锅）</div>
+          <div class="stepper"><button class="minus" onclick="stapleQty(-1)">−</button><span class="qty" id="st-qty">1</span><button class="plus" onclick="stapleQty(1)">＋</button></div>
+        </div>
+        <button class="sh-cta" onclick="confirmStaple()">加入购物车</button>
+      </div>
+
+        <!-- 套餐详情弹层 -->
+        <div class="sheet" id="pack-sheet">        <div class="sh-head">
+          <img class="sh-img" id="pk-img" src="" alt="">
+          <div style="flex:1">
+            <div class="sh-name" id="pk-name"></div>
+            <div class="sh-desc" id="pk-desc"></div>
+            <div class="sh-price" id="pk-price-box"><span id="pk-price"></span><small id="pk-orig" style="font-size:11px;color:#bbb;text-decoration:line-through;font-weight:400;margin-left:5px"></small></div>
+          </div>
+        </div>
+        <div class="opt-group"><div class="og-t">套餐包含（内容固定）</div><div id="pk-detail"></div></div>
+        <div class="opt-group"><div class="og-t">数量（份）</div>
+          <div class="stepper"><button class="minus" onclick="packQty(-1)">−</button><span class="qty" id="pk-qty">1</span><button class="plus" onclick="packQty(1)">＋</button></div>
+        </div>
+        <div style="font-size:11px;color:#2FA84F;font-weight:700;margin:2px 0 8px" id="pk-save"></div>
+        <button class="sh-cta" id="pk-cta" onclick="confirmPack()">加入购物车</button>
+      </div>
+
+      <!-- 公告详情弹层 -->
+      <div class="sheet notice-sheet" id="notice-sheet">
+        <div style="font-size:17px;font-weight:800;color:var(--ink);margin-bottom:4px">📢 活动通知</div>
+        <div id="notice-list"></div>
+        <button class="sh-cta" onclick="closeAll()">我知道了</button>
+      </div>
+
+      <!-- 菜品编辑弹层（商家端） -->
+      <div class="sheet" id="dish-sheet">
+        <div class="opt-group"><div class="og-t">菜品名称</div><input class="co-input" id="ed-name" style="margin-top:0"></div>
+        <div class="opt-group" id="ed-price-group"><div class="og-t">售价</div><div class="opt-row" id="ed-prices"></div></div>
+        <div class="opt-group" id="ed-zone-group"><div class="og-t">所属分区</div><div class="opt-row" id="ed-zones"></div></div>
+        <div class="opt-group"><div class="og-t">状态</div>
+          <div class="opt-row">
+            <span class="opt sel" id="ed-st-on" onclick="pickEditStatus('on')">上架销售</span>
+            <span class="opt" id="ed-st-soldout" onclick="pickEditStatus('soldout')">今日售罄</span>
+            <span class="opt" id="ed-st-off" onclick="pickEditStatus('off')">下架</span>
+          </div>
+        </div>
+        <button class="sh-cta" onclick="saveDishEdit()">保存，顾客端即时生效</button>
+      </div>
+
+      <!-- 购物车抽屉 -->
+      <div class="cart-panel" id="cart-panel">
+        <div class="cp-head"><span class="t">🛒 购物车</span><span class="clear" onclick="clearCart()">🗑 清空</span></div>
+        <div class="cp-body" id="cp-body"></div>
+      </div>
+
+      <!-- 支付成功 -->
+      <div class="succ-modal" id="succ-modal">
+        <div class="sm-ico">🎉</div>
+        <div class="sm-t">支付成功</div>
+        <div class="sm-s">订单已下至后厨，请凭取餐号取餐</div>
+        <div class="sm-no" id="succ-no">A023</div>
+        <div class="sm-pts" id="succ-pts">本单获得 86 积分</div>
+        <div class="sm-btns">
+          <button class="sm-b1" onclick="closeSucc(); showTab('page-menu', document.querySelector('.tab[data-page=page-menu]'))">继续点餐</button>
+          <button class="sm-b2" onclick="closeSucc(); showTab('page-orders', document.querySelector('.tab[data-page=page-orders]'))">查看订单</button>
+        </div>
+      </div>
+
+      <div class="toast" id="toast"></div>
+    </div><!-- /screen -->
+  </div><!-- /phone -->
+
+  <div class="proto-tips">
+    <h4>💡 原型演示路径（V1.2 · 均可点击操作）</h4>
+    <p><b>点餐三段式</b>：点餐页左侧分类「锅底·主食 / 配菜柜 / 饮料」→ 点「霸王辣」选主食三选一（2份米饭/4个馒头/1米饭+2馒头，随锅底赠送）→ 配菜柜按 2/3/4/10 元区加份 → 饮料 → 购物车结算<br>
+    <b>会员与积分</b>：「我的 → 微信一键登录」成为会员 → 结算页「积分抵扣」开关（100 积分=1元，最高抵 50%）→ 支付后自动累计积分 → 我的积分看明细<br>
+    <b>老带新</b>：「我的 → 邀请好友」查看邀请码/规则/记录（仅一层下线，双方有礼）<br>
+    <b>商家端</b>：「我的 → 商家管理」→ 工作台 → 菜品管理（锅底单一价）/ 配菜柜（分区单价）/ <b>营销设置</b>（积分与邀请规则）/ <b>会员管理</b> / 门店设置 → 改完返回顾客端即时生效</p>
+  </div>
+</div>
+
+<script>
+/* ================= 数据 ================= */
+var IMG = '../素材/';
+var GUODI = [
+  {id:'g1', name:'霸王辣啵啵鱼', img:IMG+'微信图片_20261012111128_234_3.jpg', sub:'招牌必点 · 鲜辣入魂', price:23, hot:true,  status:'on', intro:'霸王辣锅底料包 200g · 无骨龙利鱼片 250g'},
+  {id:'g2', name:'香辣啵啵鱼',   img:IMG+'微信图片_20261012111200_236_3.jpg', sub:'香辣浓郁 · 经典口味', price:19, status:'on', intro:'香辣锅底料包 200g · 无骨龙利鱼片 250g'},
+  {id:'g3', name:'川味啵啵鱼',   img:IMG+'微信图片_20261012111248_242_3.jpg', sub:'川味麻辣 · 好滋味', price:23, status:'on', intro:'川味麻辣锅底料包 200g · 无骨龙利鱼片 250g'},
+  {id:'g4', name:'酱香啵啵鱼',   img:IMG+'微信图片_20261012111142_235_3.jpg', sub:'酱香浓郁 · 老少皆宜', price:24, status:'on', intro:'酱香锅底料包 200g · 无骨龙利鱼片 250g'},
+  {id:'g5', name:'酸菜啵啵鱼',   img:IMG+'微信图片_20261012111214_238_3.jpg', sub:'酸辣爽口 · 够味', price:27, status:'on', intro:'酸菜锅底料包 200g · 无骨龙利鱼片 250g'},
+  {id:'g6', name:'泡椒啵啵鱼',   img:IMG+'微信图片_20261012111224_239_3.jpg', sub:'鲜酸开胃 · 泡椒香', price:23, status:'on', intro:'泡椒锅底料包 200g · 无骨龙利鱼片 250g'},
+  {id:'g7', name:'藤椒啵啵鱼',   img:IMG+'微信图片_20261012111207_237_3.jpg', sub:'藤椒麻香 · 够劲爽', price:26, status:'on', intro:'藤椒锅底料包 200g · 无骨龙利鱼片 250g'},
+  {id:'g8', name:'番茄啵啵鱼',   img:IMG+'微信图片_20261012111242_241_3.jpg', sub:'酸甜浓郁 · 不辣', price:26, status:'on', intro:'番茄锅底料包 200g · 无骨龙利鱼片 250g'},
+  {id:'g9', name:'咖喱啵啵鱼',   img:IMG+'微信图片_20261012111231_240_3.jpg', sub:'浓香咖喱 · 好滋味', price:27, status:'on', intro:'咖喱锅底料包 200g · 无骨龙利鱼片 250g'}
+];
+var STAPLE_OPTS = ['2 份米饭', '4 个馒头', '1 份米饭 + 2 个馒头'];
+var ZONE_ORDER = [2,3,4,10];
+var ZONE_PRICE = {2:2, 3:3, 4:4, 10:10};
+var ZONE_ICO = {2:'🥬', 3:'🥔', 4:'🍄', 10:'🥩'};
+var ZONES = {
+  2:  ['小白菜','生菜','油麦菜','娃娃菜','黄豆芽','冬瓜','粉丝','宽粉'],
+  3:  ['兰花干','年糕','老豆腐','魔芋','花菜','豆泡','土豆','南瓜','土豆粉','方便面','金针菇','海鲜菇'],
+  4:  ['藕片','香菇','虾饺','西兰花','平菇','火腿','山药','油豆皮','干张','豆干','黄花','方竹笋','鸡蛋豆腐','干豇豆'],
+  10: ['肥牛卷','鲜虾滑','千层毛肚','乌鸡卷']
+};
+var SIDE_STATUS = { '黄素毛肚':'soldout' };
+var DRINKS = [
+  {name:'可口可乐', price:4, ico:'🥤', status:'on'}, {name:'百事可乐', price:4, ico:'🥤', status:'on'}, {name:'雪碧', price:4, ico:'🍶', status:'on'},
+  {name:'芬达', price:4, ico:'🍹', status:'on'}, {name:'醒目苹果味', price:4, ico:'🍏', status:'on'}, {name:'矿泉水', price:3, ico:'💧', status:'on'}
+];
+var STORE = { open:true, hours:'09:00 - 22:00', minOrder:20, deliveryFee:3, notice:'今日鲜鱼已到店！霸王辣啵啵鱼第二份锅底半价，欢迎下单～', phone:'023-XXXX-XXXX', addr:'HMC华茂中心 F1' };
+
+/* 首页广告轮播（商家后台可配置） */
+var BANNERS = [
+  {img:IMG+'微信图片_20261012110942_231_3.jpg', cap:'招牌 · 霸王辣啵啵鱼', sub:'鲜辣入魂 · 含2人主食 23.00元/锅', act:"openStaple('g1')"},
+  {img:IMG+'微信图片_20261012111128_234_3.jpg', cap:'霸王辣 · 一口就入迷', sub:'砂锅慢炖 · 一口就入迷', act:"openStaple('g1')"},
+  {img:IMG+'微信图片_20261012111242_241_3.jpg', cap:'番茄啵啵鱼 · 酸甜不辣', sub:'老人小孩都爱吃', act:"openStaple('g8')"},
+  {img:IMG+'微信图片_20261020135840_49_6.jpg', cap:'自选配菜柜 · 分区计价', sub:'2/3/4/10 元 · 按份自选', act:"gotoMenu('配菜柜')"}
+];
+/* 首页套餐：act=活动套餐（限时优惠） hot=热闹套餐（多人聚） */
+var PACKS = {
+  act: [
+    {id:'p1', name:'第二份锅底半价 · 双锅盛宴', tag:'', img:IMG+'微信图片_20261012111128_234_3.jpg', desc:'任意锅底×2 · 4人份主食任选', price:39.9, orig:54, calc:{pot:2, sides:[], drinks:0}, detail:['任意锅底 ×2（第二份锅底半价）','4人份主食任选（米饭/馒头自由组合）','砂锅现做']},
+    {id:'p2', name:'单人尝鲜套餐', tag:'', img:IMG+'微信图片_20261012111200_236_3.jpg', desc:'香辣锅底（半份）· 2元素菜×2 · 饮料×1 · 主食1人份', price:18.8, orig:26, calc:{pot:0.5, sides:[[2,2]], drinks:1}, detail:['香辣啵啵鱼锅底 半份','2 元区素菜 ×2','饮料 ×1','主食 1 人份任选（米饭/馒头）']},
+    {id:'p3', name:'家庭欢享4人餐', tag:'立省14元', img:IMG+'微信图片_20261012111214_238_3.jpg', desc:'任意锅底×2 · 10元区配菜×3 · 饮料×4', price:86, orig:96, calc:{pot:2, sides:[[10,3]], drinks:4}, detail:['任意锅底 ×2（各含2人主食）','10元区配菜 ×3（肥牛卷/虾滑等任选）','饮料 ×4']}
+  ],
+  hot: [
+    {id:'p4', name:'闺蜜双人餐', tag:'人气TOP1', img:IMG+'微信图片_20261012111224_239_3.jpg', desc:'任意锅底×1 · 4元区配菜×4 · 饮料×2', price:42, orig:47, calc:{pot:1, sides:[[4,4]], drinks:2}, detail:['任意锅底 ×1（含2人主食）','4元区配菜 ×4（虾饺/藕片/山药等任选）','饮料 ×2']},
+    {id:'p5', name:'兄弟聚会4人餐', tag:'聚会首选', img:IMG+'微信图片_20261012111231_240_3.jpg', desc:'任意锅底×2 · 10元区×4 · 4元区×4 · 饮料×4', price:105, orig:120, calc:{pot:2, sides:[[10,4],[4,4]], drinks:4}, detail:['任意锅底 ×2（各含2人主食）','10元区配菜 ×4（肥牛卷/毛肚等任选）','4元区配菜 ×4','饮料 ×4']},
+    {id:'p6', name:'全家福3人餐', tag:'老少皆宜', img:IMG+'微信图片_20261012111242_241_3.jpg', desc:'任意锅底×1 · 3元区×4 · 4元区×4 · 饮料×3', price:55, orig:63, calc:{pot:1, sides:[[3,4],[4,4]], drinks:3}, detail:['任意锅底 ×1（含2人主食）','3元区配菜 ×4','4元区配菜 ×4','饮料 ×3']}
+  ]
+};
+/* 充值活动（商家端「充值活动」可配置档位与开关，顾客端即时生效） */
+var RECHARGE = { on:true, tiers:[{r:100,g:6},{r:200,g:15},{r:300,g:25}] };
+var RECHARGE_LOGS = [
+  {pay:100, gift:6, time:'10-19 18:22'},
+  {pay:200, gift:15, time:'10-05 12:03'},
+  {pay:100, gift:0,  time:'09-21 19:40'}
+];
+/* 首页公告（第一条内容 = 商家端门店设置中的公告，其余为长期活动说明） */
+var NOTICES = [
+  {title:'门店最新公告', time:'今日', content:''},
+  {title:'每周会员日 · 周一/周三', time:'长期有效', content:'每周一会员可免费带走 3.00元 配菜或饮料；每周三免费带走 5.00元 配菜或饮料。结算时自动抵扣，无需领券。'},
+  {title:'充值优惠进行中', time:'长期有效', content:'充 100 送 6、充 200 送 15、充 300 送 25，充值金额即时到账、长期有效，可在「余额·充值」页办理。'},
+  {title:'邀请好友 · 双方有礼', time:'长期有效', content:'好友通过您的专属邀请码完成首单：好友得 10.00元新人券，您得 100 积分。同一手机号/设备仅可被邀请一次。'}
+];
+var ME = { logged:true, member:true, memberExp:'2026-11-20', points:1286, balance:26.5, coupons:2, invited:3, code:'BB8888' };
+var RULES = { earnPerYuan:1, pointsPerYuan:100, maxDeductRatio:50, newUserCoupon:10, inviterPoints:500 };
+/* 会员制（商家端「营销设置」可配置）：discount 折扣(88=88折)、maxOff 单笔最高减免、fee 月费、mon/wed 周会员日抵扣额(0=关闭) */
+var MEM = { discount:88, maxOff:5, fee:8, mon:3, wed:5 };
+var CATS = [{name:'锅底', ico:'🍲', label:'锅底·主食'}, {name:'配菜柜', ico:'🥬', label:'配菜柜'}, {name:'饮料', ico:'🥤', label:'饮料'}];
+
+var cart = [];
+var usePts = false;
+var orders = [
+  {no:'A032', type:'外送 · 0.8km', status:'配送中', total:62, deduct:6, items:'川味啵啵鱼(含主食) + 配菜5份 + 可乐', time:'今天 13:25'},
+  {no:'A033', type:'自提', status:'待取餐', total:46, deduct:0, items:'番茄啵啵鱼(含主食) + 配菜3份', time:'今天 13:39'},
+  {no:'A028', type:'堂食 · 12号桌', status:'已完成', total:96, deduct:0, items:'霸王辣啵啵鱼(含主食) + 配菜8份 + 雪碧', time:'昨天 19:42'}
+];
+var MORDERS = [
+  {no:'A036', type:'堂食 · 12 号桌', total:86, items:'霸王辣(2米饭) + 配菜 6 份 + 可乐', status:'待接单', time:'14:02'},
+  {no:'A035', type:'外送 · 1.2km', total:74, items:'藤椒(4馒头) + 配菜 4 份 + 雪碧', status:'待接单', time:'13:58'},
+  {no:'A034', type:'堂食 · 6 号桌', total:112, items:'霸王辣(1米饭2馒头) + 配菜 9 份', status:'制作中', time:'13:47'},
+  {no:'A033', type:'自提', total:46, items:'番茄(2米饭) + 配菜 3 份', status:'待取餐', time:'13:39'},
+  {no:'A028', type:'堂食 · 12 号桌', total:96, items:'霸王辣(2米饭) + 配菜 8 份 + 雪碧', status:'已完成', time:'13:12'}
+];
+var INVITES = [
+  {name:'微信用户_7788', time:'10-18 完成', status:'已发放', reward:'+100 积分'},
+  {name:'李朋友', time:'10-15 完成', status:'已发放', reward:'+100 积分'},
+  {name:'王兄弟', time:'10-12 注册', status:'待首单', reward:'奖励待发放'}
+];
+var ORDER_TABS = ['全部','待接单','制作中','待取餐','已完成'];
+var takeNo = 36;
+var curCat = '锅底';
+var curPage = 'page-home';
+
+/* ================= 渲染 · 顾客端 ================= */
+var bnIdx = 0, bnTimer = null;
+function renderBanners(){
+  document.getElementById('banner-track').innerHTML = BANNERS.map(function(b){
+    return '<div class="bn-slide" onclick="'+b.act+'"><img src="'+b.img+'"><div class="bn-cap">'+b.cap+'<small>'+b.sub+'</small></div></div>';
+  }).join('');
+  document.getElementById('banner-dots').innerHTML = BANNERS.map(function(_,i){
+    return '<span class="bn-dot'+(i===0?' on':'')+'" onclick="event.stopPropagation(); bnGo('+i+')"></span>';
+  }).join('');
+  bnGo(0);
+  clearInterval(bnTimer);
+  bnTimer = setInterval(function(){ bnGo(bnIdx+1); }, 3200);
+}
+function bnGo(i){
+  bnIdx = (i + BANNERS.length) % BANNERS.length;
+  var t = document.getElementById('banner-track');
+  if(!t) return;
+  t.style.transform = 'translateX(-'+(bnIdx*100)+'%)';
+  document.querySelectorAll('#banner-dots .bn-dot').forEach(function(d,j){ d.classList.toggle('on', j===bnIdx); });
+}
+
+function renderPacks(list, boxId){
+  var h = list.map(function(p){
+    return '<div class="pack-card" onclick="openPack(\''+p.id+'\')"><img src="'+p.img+'"><div class="pk-body">' +
+      '<div class="pk-name">'+(p.tag?'<span class="pk-tag">'+p.tag+'</span>':'')+p.name+'</div>' +
+      '<div class="pk-desc">'+p.desc+'</div>' +
+      '<div class="pk-bottom"><span class="pk-price">'+fmt(p.price)+'<small>'+fmt(p.orig)+'</small></span>' +
+      '<button class="pk-buy" onclick="event.stopPropagation(); openPack(\''+p.id+'\')">查看详情</button></div></div></div>';
+  }).join('');
+  document.getElementById(boxId).innerHTML = h;
+}
+function addPack(id, qty){
+  qty = qty||1;
+  var p = PACKS.act.concat(PACKS.hot).find(function(x){return x.id===id;});
+  if(!p) return;
+  var ex = cart.find(function(x){return x.key==='pk_'+p.id;});
+  if(ex) ex.qty+=qty; else cart.push({key:'pk_'+p.id, cat:'套餐', name:p.name, spec:'套餐 · '+p.desc, price:p.price, qty:qty});
+  refreshCart(); renderCats();
+  toast('✅ 已加入购物车');
+}
+/* 套餐详情弹层（点卡片查看，不直接加购） */
+var pkState = null;
+function openPack(id){
+  var p = PACKS.act.concat(PACKS.hot).find(function(x){return x.id===id;});
+  if(!p) return;
+  pkState = {p:p, qty:1};
+  document.getElementById('pk-img').src = p.img;
+  document.getElementById('pk-name').textContent = p.name;
+  document.getElementById('pk-desc').textContent = p.desc;
+  document.getElementById('pk-price').textContent = fmt(p.price);
+  document.getElementById('pk-orig').textContent = fmt(p.orig);
+  document.getElementById('pk-detail').innerHTML = p.detail.map(function(d){
+    return '<div class="pkd-row">✔ '+d+'</div>';
+  }).join('') + '<div class="pkd-row" style="color:var(--muted)">ℹ 套餐内容固定 · 份数可调 · 到店可同价单点</div>';
+  /* 省额计算：默认系统自动算——锅底按全店最高锅底价（半份按半价），配菜按分区价，饮料按最高饮料价；
+     若套餐设置了 saveManual（手动指定省额，元）则优先使用手动值 */
+  var MAXPOT = Math.max.apply(null, GUODI.filter(function(g){return g.status!=='off';}).map(function(g){return g.price;}));
+  var MAXDRINK = Math.max.apply(null, DRINKS.filter(function(d){return d.status!=='off';}).map(function(d){return d.price;}));
+  var c = pkState.p.calc || {pot:0, sides:[], drinks:0};
+  var ref = c.pot*MAXPOT + c.sides.reduce(function(t,x){ return t + ZONE_PRICE[x[0]]*x[1]; }, 0) + c.drinks*MAXDRINK;
+  var save = (typeof pkState.p.saveManual === 'number') ? moneyFloor(pkState.p.saveManual) : moneyFloor(ref - pkState.p.price);
+  document.getElementById('pk-save').textContent = save>0 ? ('比单点最高可省 '+fmt(save)+'元') : '';
+  renderPackQty();
+  closeAll();
+  document.getElementById('mask').classList.add('show');
+  document.getElementById('pack-sheet').classList.add('show');
+}
+function renderPackQty(){
+  document.getElementById('pk-qty').textContent = pkState.qty;
+  document.getElementById('pk-cta').textContent = '加入购物车 · '+fmt(pkState.p.price*pkState.qty);
+}
+function packQty(d){ pkState.qty = Math.max(1, pkState.qty+d); renderPackQty(); }
+function confirmPack(){
+  addPack(pkState.p.id, pkState.qty);
+  closeAll();
+}
+
+function renderHome() {
+  if(ntTimer===null) renderNoticeTicker();
+  else { var r0 = document.querySelector('#home-notice .n-vrow'); if(r0) r0.textContent = '📢 ' + STORE.notice; }
+  document.getElementById('home-open-tag').textContent = STORE.open ? '● 营业中' : '● 休息中';
+  document.getElementById('home-open-tag').style.background = STORE.open ? '#2FA84F' : '#8a7568';
+  document.getElementById('home-foot-info').innerHTML = '营业时间 '+STORE.hours+' ｜ 门店电话 '+STORE.phone+'<br>辣想想啵啵鱼 · 一口就入迷 🐟';
+  document.getElementById('entry-sides-sub').textContent = '2/3/4/10 元分区 · 按份自选';
+  document.getElementById('home-fee-hint').textContent = '配送费 '+fmt(STORE.deliveryFee);
+  /* 账户余额和积分 */
+  document.getElementById('home-pts').innerHTML = ME.logged ? ME.points : '<small>登录可见</small>';
+  document.getElementById('home-balance').innerHTML = ME.logged ? fmt(ME.balance) : '<small>登录可见</small>';
+  document.getElementById('home-coupons').innerHTML = ME.logged ? ME.coupons : '<small>-</small>';
+  /* 套餐 */
+  renderPacks(PACKS.act, 'home-packs-act');
+  renderPacks(PACKS.hot, 'home-packs-hot');
+  /* 就餐方式选中态与结算页同步 */
+  document.querySelectorAll('.es-opt').forEach(function(x){ x.classList.toggle('sel', x.getAttribute('data-type')===eatType); });
+}
+
+function zoneCartCount(z){
+  return cart.filter(function(i){return i.cat==='配菜柜' && i.spec===z+'元区/份';}).reduce(function(s,i){return s+i.qty;},0);
+}
+function renderCats() {
+  var h = '';
+  CATS.forEach(function(c){
+    var n = cart.filter(function(i){return i.cat===c.name;}).reduce(function(s,i){return s+i.qty;},0);
+    var act = (c.name===curCat) || (c.name==='配菜柜' && curCat.indexOf('元')>0);
+    h += '<div class="cat-item'+(act?' active':'')+'" onclick="switchCat(\''+c.name+'\')">' +
+      '<span class="c-ico">'+c.ico+'</span>'+c.label+(n?'<span class="c-dot">'+n+'</span>':'')+'</div>';
+    if(c.name==='配菜柜'){ /* 配菜柜下按价格分区子菜单 */
+      ZONE_ORDER.forEach(function(z){
+        var m = zoneCartCount(z);
+        h += '<div class="cat-sub'+(curCat===z+'元'?' active':'')+'" onclick="switchCat(\''+z+'元\')">'+z+' 元区'+(m?'<span class="c-dot">'+m+'</span>':'')+'</div>';
+      });
+    }
+  });
+  document.getElementById('cat-rail').innerHTML = h;
+}
+function switchCat(c){ curCat = c; renderCats(); renderDishes(); document.getElementById('dish-list').scrollTop = 0; }
+
+function zoneHTML(z){ /* 单个价格分区渲染 */
+  var h = '<div class="zone-head"><span class="z-name">'+ZONE_ICO[z]+' '+z+' 元区</span><span class="z-price">每份 '+fmt(ZONE_PRICE[z])+'</span></div><div class="side-grid">';
+  ZONES[z].forEach(function(n){
+    var q = sideQty(n), st = SIDE_STATUS[n]||'on';
+    h += '<div class="side-card"><span class="sc-ico">'+ZONE_ICO[z]+'</span><div class="sc-name">'+n+'</div>' +
+      '<div class="sc-price">'+fmt(ZONE_PRICE[z])+'/份</div>' +
+      '<div class="sc-op">' + (st==='soldout' ? '<span style="font-size:10.5px;color:#bbb">售罄</span>' :
+      (q>0 ? '<div class="stepper"><button class="minus" onclick="addSide(\''+n+'\','+z+',-1)">−</button><span class="qty">'+q+'</span><button class="plus" onclick="addSide(\''+n+'\','+z+',1)">＋</button></div>'
+      : '<button class="round-add" style="width:24px;height:24px;font-size:15px" onclick="addSide(\''+n+'\','+z+',1)">＋</button>')) + '</div>' +
+      (st==='off' ? '<div class="soldout">已下架</div>' : st==='soldout' ? '<div class="soldout">今日售罄</div>' : '') + '</div>';
+  });
+  return h + '</div>';
+}
+
+function renderDishes() {
+  var box = document.getElementById('dish-list');
+  var h = '';
+  if(curCat==='锅底'){
+    h += '<div class="menu-hero" onclick="openStaple(\'g1\')"><img src="'+IMG+'微信图片_20261012110942_231_3.jpg">' +
+      '<div class="mh-mask"><div class="mh-t">店长推荐 · 霸王辣啵啵鱼</div><div class="mh-s">23.00元/锅 · 含 2 人主食 · 砂锅慢炖</div></div></div>';
+    GUODI.forEach(function(g){
+      if(g.status==='off') return;
+      var q = guodiQty(g.id);
+      h += '<div class="dish-card" onclick="openStaple(\''+g.id+'\')">' +
+        '<img class="d-img" src="'+g.img+'">' +
+        '<div class="d-info"><div class="d-name">'+g.name+(g.hot?'<span class="spicy">招牌</span>':'')+(g.status==='soldout'?'<span class="spicy" style="background:#eee;color:#999">售罄</span>':'')+'</div>' +
+        '<div class="d-desc">'+g.sub+' · 含 2 人主食（米饭/馒头三选一）<br><span style="color:#B08A6B">📦 '+g.intro+'</span></div>' +
+        '<div class="d-bottom"><span class="d-price">'+fmt(g.price)+'<small> /锅</small></span>' +
+        (g.status==='soldout' ? '<span style="font-size:11px;color:#bbb">今日售罄</span>' :
+        (q>0 ? '<div class="stepper" onclick="event.stopPropagation()"><button class="minus" onclick="guodiMinus(\''+g.id+'\')">−</button><span class="qty">'+q+'</span><button class="plus" onclick="openStaple(\''+g.id+'\')">＋</button></div>'
+        : '<button class="round-add" onclick="event.stopPropagation(); openStaple(\''+g.id+'\')">＋</button>')) +
+        '</div></div></div>';
+    });
+    box.innerHTML = h;
+  } else if(curCat==='配菜柜' || curCat.indexOf('元')>0){
+    if(curCat==='配菜柜'){
+      h += '<div class="side-tip">💡 配菜柜按份计价 · 点左侧价格分区可直达对应菜品</div>';
+      ZONE_ORDER.forEach(function(z){ h += zoneHTML(z); });
+    } else {
+      var zz = parseInt(curCat);
+      h += '<div class="side-tip">'+ZONE_ICO[zz]+' '+zz+' 元区 · 每份 '+fmt(zz)+' · 自选份数</div>';
+      h += zoneHTML(zz);
+    }
+    box.innerHTML = h;
+  } else {
+    DRINKS.forEach(function(d){
+      if(d.status==='off') return;
+      var q = drinkQty(d.name);
+      h += '<div class="dish-card"><div class="d-img-ph">'+d.ico+'</div>' +
+        '<div class="d-info"><div class="d-name">'+d.name+(d.status==='soldout'?'<span class="spicy" style="background:#eee;color:#999">售罄</span>':'')+'</div>' +
+        '<div class="d-desc">冰镇口感更佳 · 门店冷柜直取</div>' +
+        '<div class="d-bottom"><span class="d-price">'+fmt(d.price)+'</span>' +
+        (d.status==='soldout' ? '<span style="font-size:11px;color:#bbb">今日售罄</span>' :
+        (q>0 ? '<div class="stepper"><button class="minus" onclick="addDrink(\''+d.name+'\','+d.price+',-1)">−</button><span class="qty">'+q+'</span><button class="plus" onclick="addDrink(\''+d.name+'\','+d.price+',1)">＋</button></div>'
+        : '<button class="round-add" onclick="addDrink(\''+d.name+'\','+d.price+',1)">＋</button>')) +
+        '</div></div></div>';
+    });
+    if(!h) h = '<div style="text-align:center;color:var(--muted);font-size:12px;padding:50px 0">该分类暂无在售商品</div>';
+    box.innerHTML = h;
+  }
+}
+function sideQty(name){ var i = cart.find(function(x){return x.name===name && x.cat==='配菜柜';}); return i?i.qty:0; }
+function drinkQty(name){ var i = cart.find(function(x){return x.name===name && x.cat==='饮料';}); return i?i.qty:0; }
+function guodiQty(id){ return cart.filter(function(x){return x.key.indexOf('g_'+id+'_')===0;}).reduce(function(s,x){return s+x.qty;},0); }
+
+function addSide(name, zone, d){
+  if((SIDE_STATUS[name]||'on')!=='on') return;
+  var i = cart.find(function(x){return x.name===name && x.cat==='配菜柜';});
+  if(!i && d>0){ cart.push({key:'s_'+name, cat:'配菜柜', name:name, spec:zone+'元区/份', price:ZONE_PRICE[zone], qty:1}); }
+  else if(i){ i.qty += d; if(i.qty<=0) cart = cart.filter(function(x){return x!==i;}); }
+  refreshCart(); renderDishes(); renderCats();
+}
+function addDrink(name, price, d){
+  var i = cart.find(function(x){return x.name===name && x.cat==='饮料';});
+  if(!i && d>0){ cart.push({key:'d_'+name, cat:'饮料', name:name, spec:'', price:price, qty:1}); }
+  else if(i){ i.qty += d; if(i.qty<=0) cart = cart.filter(function(x){return x!==i;}); }
+  refreshCart(); renderDishes(); renderCats();
+}
+function guodiMinus(id){
+  var list = cart.filter(function(x){return x.key.indexOf('g_'+id+'_')===0;});
+  if(list.length){ var last = list[list.length-1]; last.qty--; if(last.qty<=0) cart = cart.filter(function(x){return x!==last;});
+    refreshCart(); renderDishes(); renderCats(); }
+}
+
+/* 锅底主食弹层 */
+var stState = null;
+function openStaple(id){
+  var g = GUODI.find(function(x){return x.id===id;});
+  if(!g || g.status!=='on'){ toast('该锅底今日售罄'); return; }
+  stState = {g:g, staple:0, qty:1};
+  document.getElementById('st-img').src = g.img;
+  document.getElementById('st-name').textContent = g.name;
+  document.getElementById('st-desc').innerHTML = g.sub + ' · 砂锅慢炖<br><span style="color:#B08A6B">📦 '+g.intro+'</span>';
+  renderStapleOpts();
+  document.getElementById('mask').classList.add('show');
+  document.getElementById('staple-sheet').classList.add('show');
+}
+function renderStapleOpts(){
+  var h = '';
+  STAPLE_OPTS.forEach(function(s,i){ h += '<span class="opt'+(stState.staple===i?' sel':'')+'" onclick="pickStaple('+i+')">'+s+'</span>'; });
+  document.getElementById('st-opts').innerHTML = h;
+  document.getElementById('st-price').textContent = fmt(stState.g.price) + ' /锅';
+  document.getElementById('st-qty').textContent = stState.qty;
+}
+function pickStaple(i){ stState.staple=i; renderStapleOpts(); }
+function stapleQty(d){ stState.qty = Math.max(1, stState.qty+d); renderStapleOpts(); }
+function confirmStaple(){
+  var g = stState.g;
+  var item = {key:'g_'+g.id+'_'+stState.staple, cat:'锅底', name:g.name, spec:'含主食·'+STAPLE_OPTS[stState.staple], price:g.price, qty:stState.qty, img:g.img};
+  var ex = cart.find(function(x){return x.key===item.key;});
+  if(ex) ex.qty += item.qty; else cart.push(item);
+  closeAll(); refreshCart(); renderCats(); renderDishes();
+  toast('已加入购物车');
+}
+
+/* 购物车 */
+/* 金额处理：最多 2 位小数，向下取（不四舍五入） */
+function moneyFloor(v){
+  return Math.floor(Math.round(v*1000)/1000 * 100) / 100;
+}
+/* 金额显示格式：两位小数 + 元（如 23.00元） */
+function fmt(v){
+  return moneyFloor(v).toFixed(2) + '元';
+}
+function cartSubtotal(){ return moneyFloor(cart.reduce(function(s,i){return s+i.price*i.qty;},0)); }
+function refreshCart(){
+  var total = cartSubtotal();
+  var cnt = cart.reduce(function(s,i){return s+i.qty;},0);
+  document.getElementById('cart-badge').textContent = cnt;
+  document.getElementById('cart-total').textContent = fmt(total);
+  document.getElementById('cart-hint').textContent = cnt ? ('另收配送费 '+fmt(STORE.deliveryFee)+'（外送）') : '购物车是空的';
+  var btn = document.getElementById('cart-btn');
+  if(cnt>0 && total>=STORE.minOrder){ btn.classList.remove('disabled'); btn.textContent='去结算'; }
+  else if(cnt>0){ btn.classList.add('disabled'); btn.textContent=fmt(STORE.minOrder)+' 起送'; }
+  else { btn.classList.add('disabled'); btn.textContent='去结算'; }
+  document.getElementById('cart-bar').style.display = ((curPage==='page-menu'||curPage==='page-home') && cnt>0) ? 'flex' : 'none';
+  var h = '';
+  cart.forEach(function(i){
+    h += '<div class="cp-item"><span class="cp-name">'+i.name+'<small>'+(i.spec||'')+'</small></span>' +
+      '<span class="cp-price">'+fmt((i.price*i.qty))+'</span><div class="stepper">' +
+      '<button class="minus" onclick="cartQty(\''+i.key+'\',-1)">−</button><span class="qty">'+i.qty+'</span>' +
+      '<button class="plus" onclick="cartQty(\''+i.key+'\',1)">＋</button></div></div>';
+  });
+  if(!cart.length) h = '<div style="text-align:center;color:var(--muted);font-size:12px;padding:36px 0">购物车空空如也，去挑锅底吧 🐟</div>';
+  document.getElementById('cp-body').innerHTML = h;
+}
+function cartQty(key, d){
+  var i = cart.find(function(x){return x.key===key;});
+  if(i){ i.qty += d; if(i.qty<=0) cart = cart.filter(function(x){return x!==i;}); }
+  refreshCart(); renderDishes(); renderCats();
+}
+function clearCart(){ cart=[]; usePts=false; refreshCart(); renderDishes(); renderCats(); toggleCart(false); }
+function toggleCart(show){
+  if(show && cart.length===0) return;
+  document.getElementById('mask').classList.toggle('show', show);
+  document.getElementById('cart-panel').classList.toggle('show', show);
+}
+function closeAll(){
+  document.getElementById('mask').classList.remove('show');
+  document.getElementById('staple-sheet').classList.remove('show');
+  document.getElementById('dish-sheet').classList.remove('show');
+  document.getElementById('pack-sheet').classList.remove('show');
+  document.getElementById('notice-sheet').classList.remove('show');
+  document.getElementById('cart-panel').classList.remove('show');
+}
+/* 首页公告：向上翻滚（无缝循环） */
+var ntIdx = 0, ntTimer = null;
+function noticeRows(){
+  return NOTICES.map(function(n, i){
+    return { title:n.title, time:n.time, content:n.content || (i===0 ? STORE.notice : '') };
+  });
+}
+function renderNoticeTicker(){
+  var box = document.getElementById('home-notice');
+  var rows = noticeRows().map(function(n){ return '<div class="n-vrow">' + n.content + '</div>'; });
+  box.innerHTML = rows.join('') + rows[0]; /* 末尾复制首行，实现无缝上滚 */
+  ntIdx = 0;
+  box.style.transform = 'translateY(0)';
+  clearInterval(ntTimer);
+  ntTimer = setInterval(function(){
+    ntIdx++;
+    box.classList.remove('no-anim');
+    box.style.transform = 'translateY(-' + ntIdx*20 + 'px)';
+    if(ntIdx >= rows.length){
+      setTimeout(function(){
+        box.classList.add('no-anim');
+        ntIdx = 0;
+        box.style.transform = 'translateY(0)';
+      }, 450);
+    }
+  }, 3500);
+}
+function openNotices(){
+  document.getElementById('notice-list').innerHTML = noticeRows().map(function(n){
+    return '<div class="ns-item"><span class="ns-t">'+(n.title==='门店最新公告' ? '' : '🎁 ')+n.title+'</span><span class="ns-time">'+n.time+'</span>' +
+      '<div class="ns-c">'+n.content+'</div></div>';
+  }).join('');
+  document.getElementById('mask').classList.add('show');
+  document.getElementById('notice-sheet').classList.add('show');
+}
+
+/* 页面导航 */
+var pageHist = [];   /* 页面历史栈（返回用） */
+var TAB_PAGES = ['page-menu','page-orders','page-profile','page-home'];
+function showPage(id, opts, isBack){
+  opts = opts || {};
+  if(!isBack && curPage && curPage!==id){
+    if(pageHist[pageHist.length-1] !== curPage) pageHist.push(curPage);
+    if(pageHist.length>25) pageHist.shift();
+  }
+  document.querySelectorAll('.page').forEach(function(p){p.classList.remove('active');});
+  document.getElementById(id).classList.add('active');
+  curPage = id;
+  document.querySelectorAll('.tabbar .tab').forEach(function(t){ t.classList.toggle('active', t.getAttribute('data-page')===id); });
+  document.getElementById('screen-body').scrollTop = 0;
+  var isMerchant = id.indexOf('page-merchant')===0;
+  document.getElementById('tabbar').style.display = (!isMerchant && (id==='page-menu'||id==='page-orders'||id==='page-profile')) ? 'flex' : 'none';
+  document.getElementById('cart-bar').style.display = ((id==='page-menu'||id==='page-home') && cart.length>0) ? 'flex' : 'none';
+  var nav = document.getElementById('navbar');
+  if(id==='page-home'){ nav.style.display='none'; }
+  else {
+    nav.style.display='flex';
+    var titles = {'page-menu':'点餐','page-orders':'我的订单','page-profile':'我的','page-login':'登录',
+      'page-checkout':'确认订单','page-order-detail':'订单详情','page-points':'我的积分','page-invite':'邀请好友 · 老带新','page-recharge':'账户充值','page-member':'会员中心',
+      'page-merchant-login':'商家管理端','page-merchant-home':'商家工作台','page-merchant-dishes':'菜品管理',
+      'page-merchant-orders':'订单管理','page-merchant-cabinet':'配菜柜设置','page-merchant-settings':'门店设置',
+      'page-merchant-stats':'经营数据','page-merchant-mkt':'营销设置','page-merchant-members':'会员管理','page-merchant-recharge':'充值活动'};
+    document.getElementById('nav-title').textContent = opts.title || titles[id] || '';
+    document.getElementById('nav-back').style.visibility = TAB_PAGES.indexOf(id)===-1 ? 'visible' : 'hidden';
+  }
+  if(id==='page-merchant-home') renderMerchantHome();
+  if(id==='page-merchant-dishes') renderMerchantDishes();
+  if(id==='page-merchant-orders') renderMerchantOrders();
+  if(id==='page-merchant-cabinet') renderMerchantCabinet();
+  if(id==='page-merchant-settings') renderMerchantSettings();
+  if(id==='page-merchant-mkt') renderMerchantMkt();
+  if(id==='page-merchant-members') renderMerchantMembers();
+  if(id==='page-profile') renderProfile();
+  if(id==='page-points') renderPoints();
+  if(id==='page-invite') renderInvite();
+  if(id==='page-recharge') renderRecharge();
+  if(id==='page-member') renderMember();
+  if(id==='page-merchant-recharge') renderMerchantRecharge();
+}
+function navBack(){
+  var prev = pageHist.pop();
+  if(prev && document.getElementById(prev)){ showPage(prev, {}, true); return; }
+  var tabEl = function(id){ return document.querySelector('.tab[data-page='+id+']'); };
+  if(curPage==='page-merchant-login' || curPage.indexOf('page-merchant')===0){ showPage('page-profile'); showTab('page-profile', tabEl('page-profile')); }
+  else if(curPage==='page-checkout' || curPage==='page-order-detail'){ showTab('page-orders', tabEl('page-orders')); }
+  else if(curPage==='page-points' || curPage==='page-invite' || curPage==='page-recharge' || curPage==='page-member'){ showTab('page-profile', tabEl('page-profile')); }
+  else { showTab('page-menu', tabEl('page-menu')); }
+}
+function showTab(id, el){
+  document.querySelectorAll('.tabbar .tab').forEach(function(t){t.classList.remove('active');});
+  if(el) el.classList.add('active');
+  if(id==='page-menu'){ showPage('page-menu'); document.getElementById('navbar').style.display='none'; }
+  else showPage(id);
+}
+function gotoMenu(cat){ switchCat(cat); showTab('page-menu', document.querySelector('.tab[data-page=page-menu]')); }
+function addMore(){ /* 加菜：返回点餐页（停留在原分类） */
+  if(CATS.some(function(c){return c.name===curCat;}) || curCat.indexOf('元')>0) gotoMenu(curCat);
+  else gotoMenu('锅底');
+}
+
+/* 订单 */
+function renderOrders(){
+  var th = '';
+  ORDER_TABS.forEach(function(t,i){ th += '<span class="ord-tab'+(i===0?' active':'')+'" onclick="filterOrders(this,\''+t+'\')">'+t+'</span>'; });
+  document.getElementById('ord-tabs').innerHTML = th;
+  drawOrders('全部');
+}
+function filterOrders(el, t){
+  document.querySelectorAll('.ord-tab').forEach(function(x){x.classList.remove('active');});
+  el.classList.add('active'); drawOrders(t);
+}
+function stClass(s){ return s==='待接单'?'st-wait':s==='制作中'?'st-doing':s==='待取餐'||s==='配送中'?'st-ready':'st-done'; }
+function drawOrders(t){
+  var list = t==='全部' ? orders : orders.filter(function(o){return o.status===t;});
+  var h = '';
+  if(!list.length) h = '<div style="text-align:center;color:var(--muted);font-size:12px;padding:60px 0">暂无相关订单 🍽</div>';
+  list.forEach(function(o){
+    h += '<div class="ord-card"><div class="oc-head"><span class="oc-no"><b>'+o.no+'</b>'+o.type+'</span>' +
+      '<span class="ord-status '+stClass(o.status)+'">'+o.status+'</span></div>' +
+      '<div class="oc-items">'+o.items+'</div>' +
+      '<div class="oc-foot"><span class="oc-total">实付 <b>'+fmt(o.total)+'</b>'+(o.deduct?(' · 积分抵'+fmt(o.deduct)):'')+' · '+o.time+'</span>' +
+      '<span class="oc-btn" onclick="openOrder(\''+o.no+'\')">查看详情</span></div></div>';
+  });
+  document.getElementById('ord-list').innerHTML = h;
+}
+function openOrder(no){
+  var o = orders.find(function(x){return x.no===no;});
+  document.getElementById('od-main').textContent = o.status;
+  document.getElementById('od-sub').textContent = (o.status==='待取餐'||o.status==='配送中') ? '已出餐，请凭取餐号取餐' : o.status==='已完成' ? '订单已完成，感谢光临' : '师傅正在烹制，请稍候～';
+  document.getElementById('od-no').textContent = o.no;
+  document.getElementById('od-type').textContent = o.type;
+  document.getElementById('od-contact').textContent = (o.type.indexOf('外送')>=0||o.type.indexOf('自提')>=0) ? '138****8888' : (o.type.split('·')[1]||'-');
+  document.getElementById('od-pts').textContent = '+'+Math.round((o.total+(o.deduct||0))*RULES.earnPerYuan)+' 积分';
+  document.getElementById('od-time').textContent = o.time;
+  document.getElementById('od-total').textContent = fmt(o.total);
+  document.getElementById('od-deduct').textContent = '-'+fmt(o.deduct||0);
+  document.getElementById('od-items').innerHTML = o.items.split(' + ').map(function(i){return '<div class="co-item"><span class="co-item-l">'+i+'</span><b>x1</b></div>';}).join('');
+  var steps = ['已下单','已接单','制作中','待取餐','已完成'];
+  var cur = o.status==='待接单'?0:o.status==='制作中'?2:(o.status==='待取餐'||o.status==='配送中')?3:4;
+  document.getElementById('od-timeline').innerHTML = steps.map(function(s,i){
+    return '<div class="tl-item '+(i<=cur?'done':'')+' '+(i===cur?'cur':'')+'"><span class="tl-dot"></span><div><div class="tl-t">'+s+'</div><div class="tl-time">'+(i<=cur?o.time:'')+'</div></div></div>';
+  }).join('');
+  showPage('page-order-detail');
+}
+
+/* 结算 */
+var eatType = '堂食';
+function renderCoItems(){ /* 结算页商品清单：支持加减（优惠套餐内容固定，仅整单加减） */
+  document.getElementById('co-items').innerHTML = cart.map(function(i){
+    return '<div class="co-item"><span class="co-item-l">'+i.name+' <small>'+(i.spec||'')+'</small></span>' +
+      '<div style="display:flex;align-items:center;gap:12px;flex-shrink:0"><b>'+fmt((i.price*i.qty))+'</b>' +
+      '<div class="stepper"><button class="minus" onclick="coQty(\''+i.key+'\',-1)">−</button><span class="qty">'+i.qty+'</span>' +
+      '<button class="plus" onclick="coQty(\''+i.key+'\',1)">＋</button></div></div></div>';
+  }).join('');
+}
+function coQty(key, d){
+  var it = cart.find(function(x){return x.key===key;});
+  if(!it) return;
+  it.qty += d;
+  if(it.qty<=0) cart = cart.filter(function(x){return x.key!==key;});
+  if(!cart.length){ refreshCart(); renderCats(); navBack(); toast('购物车已清空'); return; }
+  renderCoItems(); updateCoTotal(); refreshCart(); renderCats();
+}
+function goCheckout(){
+  if(!cart.length) return;
+  if(!STORE.open){ toast('门店已打烊，暂停接单'); return; }
+  closeAll(); usePts = false;
+  renderCoItems();
+  document.getElementById('co-fee-hint').textContent = '配送费 '+fmt(STORE.deliveryFee);
+  document.getElementById('co-store-phone').textContent = STORE.phone;
+  updateCoTotal();
+  showPage('page-checkout');
+}
+function maxDeductYuan(){
+  var sub = cartSubtotal();
+  return Math.min(ME.points / RULES.pointsPerYuan, sub * RULES.maxDeductRatio / 100);
+}
+function renderPointsBlock(){
+  var box = document.getElementById('points-inner');
+  if(!ME.logged){
+    box.innerHTML = '<div class="pt-row"><span>🔒 登录会员后可用积分抵扣货款<small style="display:block;font-size:10px;color:var(--muted)">注册即送新人券 '+fmt(RULES.newUserCoupon)+'</small></span><span class="pt-btn" onclick="mockLogin()">去登录</span></div>';
+    return;
+  }
+  var md = maxDeductYuan();
+  box.innerHTML = '<div class="pt-row"><span>⭐ 使用积分抵扣<small style="display:block;font-size:10px;color:var(--muted)">可用 '+ME.points+' 积分 · 本单最高抵 '+fmt(md)+'（'+RULES.pointsPerYuan+' 积分=1元，最高抵商品金额 '+RULES.maxDeductRatio+'%）</small></span>' +
+    '<span class="switch'+(usePts?' on':'')+'" onclick="toggleUsePts()"></span></div>';
+}
+function toggleUsePts(){
+  usePts = !usePts;
+  renderPointsBlock(); updateCoTotal();
+}
+function updateCoTotal(){
+  var sub = cartSubtotal();
+  var fee = eatType==='外送'?STORE.deliveryFee:0;
+  var mOff = memberDiscountYuan(sub);
+  var deal = memDealItem();
+  var dealOff = deal && deal.item ? deal.off : 0;
+  var deduct = (usePts && ME.logged) ? moneyFloor(Math.min(maxDeductYuan(), Math.max(0, sub - mOff - dealOff))) : 0;
+  document.getElementById('co-subtotal').textContent = fmt(sub);
+  document.getElementById('co-fee').textContent = fee? fmt(fee) : '免配送费';
+  document.getElementById('co-disc-txt').textContent = MEM.discount;
+  document.getElementById('co-member').textContent = '-'+fmt(mOff);
+  var drow = document.getElementById('co-deal-row');
+  if(deal && deal.item){ drow.style.display='flex'; document.getElementById('co-deal-label').textContent = '🎁 '+deal.label+' · '+deal.item.name; document.getElementById('co-deal').textContent = '-'+fmt(dealOff); }
+  else drow.style.display='none';
+  document.getElementById('co-deduct').textContent = '-'+fmt(deduct);
+  var total = moneyFloor(Math.max(0, sub - mOff - dealOff - deduct + fee));
+  document.getElementById('co-total').textContent = fmt(total);
+  document.getElementById('pay-total').textContent = fmt(total);
+  renderPointsBlock();
+  renderMemberBlock();
+}
+function pickEat(t){
+  eatType = t;
+  document.querySelectorAll('.eat-opt, .es-opt').forEach(function(x){ x.classList.toggle('sel', x.getAttribute('data-type')===t); });
+  updateCoTotal();
+}
+function pickEatHome(t){ /* 首页选就餐方式 → 确认后直接进入点餐 */
+  pickEat(t);
+  if(curPage==='page-home'){
+    toast((t==='堂食'?'🍽️ 堂食':t==='自提'?'🛍️ 自提':'🛵 外送')+' · 请选购锅底和配菜');
+    gotoMenu('锅底');
+  }
+}
+function pay(){
+  takeNo++;
+  var no = 'A0'+takeNo;
+  var sub = cartSubtotal();
+  var fee = eatType==='外送'?STORE.deliveryFee:0;
+  var mOff = memberDiscountYuan(sub);
+  var deal = memDealItem();
+  var dealOff = deal && deal.item ? deal.off : 0;
+  var deduct = (usePts && ME.logged) ? Math.min(maxDeductYuan(), Math.max(0, sub - mOff - dealOff)) : 0;
+  var paid = Math.max(0, moneyFloor(sub - mOff - dealOff - deduct + fee));
+  var earned = Math.round(paid * RULES.earnPerYuan);
+  if(ME.logged) ME.points = ME.points - Math.round(deduct*RULES.pointsPerYuan) + earned;
+  var desc = cart.map(function(i){return i.name;}).slice(0,3).join(' + ') + (cart.length>3?' 等':'');
+  var typeTxt = eatType==='堂食' ? '堂食 · '+(document.getElementById('table-no').value||'自选')+'号桌' : eatType;
+  orders.unshift({no:no, type:typeTxt, status:'待接单', total:paid, deduct:deduct, items:desc, time:'刚刚', member:ME.member?mOff:0, dealOff:dealOff});
+  MORDERS.unshift({no:no, type:typeTxt, total:paid, items:desc, status:'待接单', time:'刚刚'});
+  document.getElementById('succ-no').textContent = no;
+  var extra = ME.member ? (' · 会员已减 '+fmt(mOff)) : '';
+  document.getElementById('succ-pts').textContent = ME.logged ? ('本单获得 '+earned+' 积分 · 余额 '+ME.points + extra) : '登录会员可累计积分';
+  document.getElementById('mask').classList.add('show');
+  document.getElementById('succ-modal').classList.add('show');
+  cart = []; usePts = false;
+  refreshCart(); renderCats(); drawOrders('全部'); renderMerchantHome();
+  toast('📢 商家端已收到新订单 '+no);
+}
+function closeSucc(){
+  document.getElementById('mask').classList.remove('show');
+  document.getElementById('succ-modal').classList.remove('show');
+}
+
+/* 会员 / 登录 */
+function mockLogin(){
+  ME.logged = true;
+  toast('登录成功，已升级为会员 🎉');
+  renderProfile();
+  if(curPage==='page-checkout') updateCoTotal();
+}
+function renderProfile(){
+  document.getElementById('me-ava').textContent = ME.logged ? '👤' : '🐟';
+  document.getElementById('me-name').textContent = ME.logged ? '微信会员' : '微信用户';
+  document.getElementById('me-sub').textContent = ME.logged ? ('会员卡号 '+ME.code+'-0207 · HMC华茂中心F1') : '未绑定手机号 · 登录即享会员积分';
+  document.getElementById('mst-pts').textContent = ME.points;
+  document.getElementById('mst-coupon').textContent = ME.coupons;
+  document.getElementById('mst-inv').textContent = ME.invited;
+  /* 首页资产条同步 */
+  var hp = document.getElementById('home-pts');
+  if(hp){ hp.innerHTML = ME.logged ? ME.points : '<small>登录可见</small>'; document.getElementById('home-balance').innerHTML = ME.logged ? fmt(ME.balance) : '<small>登录可见</small>'; document.getElementById('home-coupons').innerHTML = ME.logged ? ME.coupons : '<small>-</small>'; }
+  var mbt = document.getElementById('me-balance-tag');
+  if(mbt) mbt.textContent = fmt(ME.balance);
+  var mmt = document.getElementById('me-member-tag');
+  if(mmt) mmt.textContent = ME.member ? ('已开通 · '+MEM.discount+'折') : ('未开通 · '+fmt(MEM.fee)+'/月起');
+  document.getElementById('me-login-btn').textContent = ME.logged ? '已登录 · 会员权益生效中 ⭐' : '微信一键登录（授权手机号即成为会员）';
+  document.getElementById('me-store-phone').textContent = STORE.phone;
+}
+function renderPoints(){
+  document.getElementById('pts-balance').innerHTML = ME.points + '<small> 分</small>';
+}
+function renderInvite(){
+  document.getElementById('inv-code').textContent = ME.code;
+  document.getElementById('inv-count').textContent = ME.invited;
+  var h = '';
+  INVITES.forEach(function(r){
+    h += '<div class="inv-rec"><span class="ir-t">'+r.name+'<small>'+r.time+'</small></span>' +
+      '<span class="ir-v '+(r.status==='已发放'?'ir-done':'ir-wait')+'">'+r.status+' · '+r.reward+'</span></div>';
+  });
+  document.getElementById('inv-records').innerHTML = h;
+}
+
+/* ================= 会员制 ================= */
+function memberDiscountYuan(sub){
+  if(!ME.member || MEM.discount<=0 || MEM.discount>=100) return 0;
+  return Math.min(moneyFloor(sub * (100 - MEM.discount)/100), MEM.maxOff, sub);
+}
+function memDeal(){ /* 今日是否为会员日 */
+  var d = new Date().getDay();
+  if(d===1 && MEM.mon>0) return {amt:MEM.mon, label:'周一会员日'};
+  if(d===3 && MEM.wed>0) return {amt:MEM.wed, label:'周三会员日'};
+  return null;
+}
+function memDealItem(){ /* 购物车内可被会员日抵扣的配菜/饮料（取限价内最贵一份） */
+  var deal = memDeal();
+  if(!deal) return null;
+  var best = null;
+  cart.forEach(function(i){
+    if((i.cat==='配菜柜'||i.cat==='饮料') && i.price<=deal.amt && (!best || i.price>best.price)) best = i;
+  });
+  return {item:best, off:best?best.price:0, label:deal.label, amt:deal.amt};
+}
+function renderMemberBlock(){
+  var box = document.getElementById('co-member-block');
+  if(!box) return;
+  var sub = cartSubtotal();
+  var mOff = memberDiscountYuan(sub);
+  var deal = memDealItem();
+  var h = '<div class="cb-title">👑 会员优惠</div>';
+  if(!ME.member){
+    h += '<div class="pt-row"><span>尚未开通会员<small style="display:block;font-size:10px;color:var(--muted)">开通立享 '+MEM.discount+' 折（单笔最高减 '+fmt(MEM.maxOff)+'）· 周一/周三会员日再抵一份菜或饮料 · '+fmt(MEM.fee)+'/月</small></span>' +
+      '<span class="oc-btn" style="padding:7px 13px;border:1.5px solid var(--red);color:var(--red);border-radius:16px;font-size:11px;font-weight:700;cursor:pointer;white-space:nowrap" onclick="showPage(\'page-member\', {title:\'会员中心\', back:true})">去开通</span></div>';
+  } else {
+    h += '<div class="pt-row"><span>👑 会员 '+MEM.discount+' 折<small style="display:block;font-size:10px;color:var(--muted)">单笔最高减 '+fmt(MEM.maxOff)+' · 有效期至 '+ME.memberExp+'</small></span><span style="color:#2FA84F;font-weight:700;font-size:13px">-'+fmt(mOff)+'</span></div>';
+    if(deal){
+      h += deal.item ?
+        '<div class="pt-row"><span>🎁 '+deal.label+' · 免单「'+deal.item.name+'」<small style="display:block;font-size:10px;color:var(--muted)">周一免费带走 '+fmt(MEM.mon)+' / 周三免费带走 '+fmt(MEM.wed)+' 配菜或饮料</small></span><span style="color:#2FA84F;font-weight:700;font-size:13px">-'+fmt(deal.off)+'</span></div>' :
+        '<div class="pt-row"><span>🎁 '+deal.label+'<small style="display:block;font-size:10px;color:var(--muted)">购物车中没有 '+fmt(deal.amt)+' 及以内的配菜或饮料，加一份即可免费带走</small></span></div>';
+    }
+  }
+  box.innerHTML = h;
+}
+function renderMember(){
+  document.getElementById('mem-status').textContent = ME.member ? '👑 已开通会员' : '未开通会员';
+  document.getElementById('mem-exp').textContent = ME.member ? ('有效期至 '+ME.memberExp+' · 会员卡号 '+ME.code+'-VIP') : ('开通即享 '+MEM.discount+' 折与每周会员日特权');
+  document.getElementById('mem-btn').textContent = ME.member ? ('续费 · '+fmt(MEM.fee)+'/月') : ('立即开通 · '+fmt(MEM.fee)+'/月');
+  document.getElementById('mem-benefits').innerHTML =
+    '<div class="pt-record"><span class="pr-t">全场 '+MEM.discount+' 折<small>每单最高减免 '+fmt(MEM.maxOff)+' · 可与积分抵扣叠加</small></span><span class="pr-v">👑</span></div>' +
+    '<div class="pt-record"><span class="pr-t">消费得积分<small>1 元 = 1 积分 · 100 积分可抵 1 元</small></span><span class="pr-v">⭐</span></div>' +
+    '<div class="pt-record"><span class="pr-t">充值优惠<small>充值档位赠送余额，会员同享</small></span><span class="pr-v">💰</span></div>';
+  document.getElementById('mem-week').innerHTML =
+    '<div class="pt-record"><span class="pr-t">周一会员日<small>免费带走 '+fmt(MEM.mon)+' 配菜或饮料'+(MEM.mon?'':'（已关闭）')+'</small></span><span class="pr-v">🎁</span></div>' +
+    '<div class="pt-record"><span class="pr-t">周三会员日<small>免费带走 '+fmt(MEM.wed)+' 配菜或饮料'+(MEM.wed?'':'（已关闭）')+'</small></span><span class="pr-v">🎁</span></div>';
+  document.getElementById('mem-foot').textContent = '会员月费 '+fmt(MEM.fee)+'/月 · 随时取消 · 权益规则由门店配置';
+}
+function buyMember(){
+  if(!ME.logged){ toast('请先登录'); return; }
+  var was = ME.member;
+  var base = (was && ME.memberExp) ? new Date(ME.memberExp.replace(/-/g,'/')) : new Date();
+  base.setDate(base.getDate()+30);
+  ME.member = true;
+  ME.memberExp = base.getFullYear()+'-'+String(base.getMonth()+1).padStart(2,'0')+'-'+String(base.getDate()).padStart(2,'0');
+  renderMember(); renderProfile();
+  toast('👑 '+(was?'续费成功':'开通成功')+' · 有效期至 '+ME.memberExp);
+}
+
+/* ================= 充值 ================= */
+var rcPick = 0; /* 选中的档位下标，-1=自定义金额 */
+function renderRecharge(){
+  document.getElementById('rc-balance').innerHTML = ME.balance.toFixed(2);
+  var box = document.getElementById('rc-tiers');
+  document.getElementById('rc-act-title').textContent = RECHARGE.on ? '🎁 充值优惠（充值就送）' : '💳 充值';
+  document.getElementById('rc-tip').textContent = RECHARGE.on ? '点击选择档位或输入自定义金额 · 到账 = 实付 + 赠送' : '当前无充值优惠活动 · 按实付金额到账';
+  if(RECHARGE.on && RECHARGE.tiers.length){
+    box.innerHTML = RECHARGE.tiers.map(function(t,i){
+      return '<div class="rc-tier'+(rcPick===i?' sel':'')+'" onclick="pickRc('+i+')">' +
+        '<div class="rt-pay">充<strong>'+t.r+'</strong>元</div>' +
+        '<div class="rt-gift">送 '+t.g+' 元</div>' +
+        '<div class="rt-sum">到账 '+fmt((t.r+t.g))+'</div></div>';
+    }).join('');
+  } else {
+    box.innerHTML = '<div style="font-size:11.5px;color:var(--muted);grid-column:1/-1;padding:4px 2px 8px">活动暂未开启，可按自定义金额充值</div>';
+  }
+  document.getElementById('rc-logs').innerHTML = RECHARGE_LOGS.map(function(l){
+    return '<div class="pt-record"><span class="pr-t">账户充值<small>'+l.time+' · 微信支付 '+fmt(l.pay)+(l.gift?' · 赠送 '+fmt(l.gift):'')+'</small></span><span class="pr-v pr-plus">+'+(l.pay+l.gift)+'</span></div>';
+  }).join('') || '<div style="padding:12px 2px;color:var(--muted);font-size:11.5px">暂无充值记录</div>';
+  if(rcPick >= RECHARGE.tiers.length) rcPick = 0;
+}
+function pickRc(i){
+  rcPick = i;
+  if(i>=0) document.getElementById('rc-custom').value = '';
+  renderRecharge();
+}
+function doRecharge(){
+  var pay = 0, gift = 0;
+  if(rcPick>=0 && RECHARGE.tiers[rcPick]){
+    pay = RECHARGE.tiers[rcPick].r;
+    gift = RECHARGE.on ? RECHARGE.tiers[rcPick].g : 0;
+  } else {
+    pay = Math.round(parseFloat(document.getElementById('rc-custom').value));
+    if(!pay || pay<=0){ toast('请输入有效的充值金额'); return; }
+    if(RECHARGE.on){
+      var m = RECHARGE.tiers.find(function(t){ return t.r===pay; });
+      gift = m ? m.g : 0;
+      if(!m) toast('自定义金额 '+fmt(pay)+' 无匹配档位，按实付到账');
+    }
+  }
+  ME.balance = moneyFloor(ME.balance + pay + gift);
+  RECHARGE_LOGS.unshift({pay:pay, gift:gift, time:'刚刚'});
+  renderRecharge(); renderProfile();
+  toast('✅ 充值成功：到账 '+fmt(pay+gift)+(gift?'（含赠送 '+fmt(gift)+'）':''));
+}
+
+/* 商家端 · 充值活动配置 */
+function renderMerchantRecharge(){
+  document.getElementById('rc-on').className = 'switch' + (RECHARGE.on?' on':'');
+  renderRcTiers();
+}
+function renderRcTiers(){
+  document.getElementById('rc-tier-list').innerHTML = RECHARGE.tiers.map(function(t,i){
+    return '<div class="f-row" style="display:flex;align-items:center;gap:8px;margin:0 14px 9px">' +
+      '<span style="font-size:12.5px;color:var(--muted);white-space:nowrap">充</span>' +
+      '<input type="number" value="'+t.r+'" style="flex:1;margin:0;text-align:center" onchange="setRcTier('+i+',0,this.value)">' +
+      '<span style="font-size:12.5px;color:var(--muted);white-space:nowrap">送</span>' +
+      '<input type="number" value="'+t.g+'" style="flex:1;margin:0;text-align:center" onchange="setRcTier('+i+',1,this.value)">' +
+      '<span class="rt-del" onclick="delRcTier('+i+')">✕</span></div>';
+  }).join('');
+}
+function setRcTier(i, which, v){
+  v = Math.round(parseFloat(v));
+  if(!v || v<=0){ toast('金额需为大于 0 的整数'); renderRcTiers(); return; }
+  RECHARGE.tiers[i][which?'g':'r'] = v;
+}
+function addRcTier(){
+  if(RECHARGE.tiers.length>=6){ toast('最多 6 个档位'); return; }
+  RECHARGE.tiers.push({r:500, g:40});
+  renderRcTiers();
+}
+function delRcTier(i){
+  if(RECHARGE.tiers.length<=1){ toast('至少保留一个档位'); return; }
+  RECHARGE.tiers.splice(i,1);
+  renderRcTiers();
+}
+function toggleRcOn(){
+  RECHARGE.on = !RECHARGE.on;
+  document.getElementById('rc-on').className = 'switch' + (RECHARGE.on?' on':'');
+  toast(RECHARGE.on ? '充值优惠已开启' : '充值优惠已关闭，顾客按实充到账');
+}
+function saveRechargeMkt(){
+  var ok = RECHARGE.tiers.every(function(t){ return t.r>0 && t.g>=0; });
+  if(!ok){ toast('请检查档位金额'); return; }
+  RECHARGE.tiers.sort(function(a,b){ return a.r-b.r; });
+  renderRcTiers();
+  toast('充值活动已保存，顾客端即时生效');
+}
+
+/* ================= 商家端 ================= */
+function merchantLogin(){ showPage('page-merchant-home'); toast('欢迎进入商家端'); }
+function exitMerchant(){
+  showTab('page-profile', document.querySelector('.tab[data-page=page-profile]'));
+  toast('已退出商家端');
+}
+function renderMerchantHome(){
+  document.getElementById('mb-open-tag').textContent = STORE.open ? '营业中' : '已打烊';
+  document.getElementById('mb-open-tag').className = 'mb-open' + (STORE.open?'':' closed');
+  var pend = MORDERS.filter(function(o){return o.status==='待接单'||o.status==='制作中';});
+  document.getElementById('mb-wait-count').textContent = MORDERS.filter(function(o){return o.status==='待接单';}).length;
+  var h = '';
+  if(!pend.length) h = '<div style="text-align:center;color:var(--muted);font-size:12px;padding:18px 0">太棒了，暂无待处理订单 🎉</div>';
+  pend.slice(0,3).forEach(function(o){
+    h += '<div class="m-order-card" style="margin:0 0 9px;box-shadow:none;border:1px solid #f5ede4">' +
+      '<div class="mo-head"><span><span class="mo-no">'+o.no+'</span><span class="mo-type">'+o.type+'</span></span><span class="ord-status '+stClass(o.status)+'">'+o.status+'</span></div>' +
+      '<div class="mo-items">'+o.items+'</div>' +
+      '<div class="mo-foot"><span class="mo-total">合计 <b>'+fmt(o.total)+'</b> · '+o.time+'</span>' +
+      (o.status==='待接单' ? '<button class="m-act" onclick="moAction(\''+o.no+'\')">接单</button>' :
+       o.status==='制作中' ? '<button class="m-act" onclick="moAction(\''+o.no+'\')">出餐</button>' : '<span style="font-size:11px;color:#2FA84F;font-weight:700">待取餐</span>') +
+      '</div></div>';
+  });
+  document.getElementById('mb-pending').innerHTML = h;
+}
+
+/* 菜品管理 */
+var mdCat = '锅底';
+function renderMerchantDishes(){
+  var chips = ['锅底','配菜柜','饮料'];
+  document.getElementById('md-chips').innerHTML = chips.map(function(c){
+    return '<span class="m-chip'+(c===mdCat?' active':'')+'" onclick="mdCat=\''+c+'\';renderMerchantDishes()">'+c+'</span>';
+  }).join('');
+  var h = '';
+  if(mdCat==='锅底'){
+    GUODI.forEach(function(g){ h += dishRow(g.name, '锅底', fmt(g.price)+' / 锅 · 含2人主食', '—', g.img, '', g.status, 'guodi:'+g.id); });
+  } else if(mdCat==='配菜柜'){
+    ZONE_ORDER.forEach(function(z){
+      ZONES[z].forEach(function(n){ h += dishRow(n, '配菜', fmt(ZONE_PRICE[z])+' / 份', z+' 元区', '', ZONE_ICO[z], SIDE_STATUS[n]||'on', 'side:'+n); });
+    });
+  } else {
+    DRINKS.forEach(function(d){ h += dishRow(d.name, '饮料', fmt(d.price), '—', '', d.ico, d.status, 'drink:'+d.name); });
+  }
+  document.getElementById('md-list').innerHTML = h;
+}
+function dishRow(name, cat, priceTxt, zone, img, ph, status, editKey){
+  var stTxt = status==='on' ? '上架中' : status==='soldout' ? '售罄' : '已下架';
+  var stColor = status==='on' ? '#2FA84F' : status==='soldout' ? '#D89000' : '#bbb';
+  return '<div class="m-dish-row">' +
+    (img ? '<img class="md-img" src="'+img+'">' : '<div class="md-img-ph">'+ph+'</div>') +
+    '<div class="md-info"><div class="md-name">'+name+'</div><div class="md-meta">'+cat+' · <b>'+priceTxt+'</b>'+(zone!=='—'?' · '+zone:'')+' · <span style="color:'+stColor+'">'+stTxt+'</span></div></div>' +
+    '<div class="md-op"><span class="switch '+(status==='on'?'on':'')+'" onclick="toggleDish(\''+editKey+'\')"></span>' +
+    '<span class="m-edit-btn" onclick="openDishEdit(\''+editKey+'\')">编辑</span></div></div>';
+}
+function toggleDish(key){
+  var parts = key.split(':'), type = parts[0], id = parts.slice(1).join(':');
+  var obj = type==='guodi' ? GUODI.find(function(x){return x.id===id;}) : type==='side' ? {name:id} : DRINKS.find(function(x){return x.name===id;});
+  if(type==='side'){
+    var cur = SIDE_STATUS[id]||'on';
+    SIDE_STATUS[id] = cur==='on' ? 'off' : 'on';
+    if(SIDE_STATUS[id]==='off') cart = cart.filter(function(x){return !(x.cat==='配菜柜'&&x.name===id);});
+  } else {
+    obj.status = obj.status==='on' ? 'off' : 'on';
+    if(obj.status==='off') cart = cart.filter(function(x){return x.name!==obj.name;});
+  }
+  refreshCart(); renderDishes(); renderCats(); renderMerchantDishes(); renderHome();
+  toast('已'+( (type==='side'?SIDE_STATUS[id]:obj.status)==='on' ?'上架':'下架')+'，顾客端即时生效');
+}
+var editState = null;
+function openDishEdit(key){
+  var parts = key.split(':'), type = parts[0], id = parts.slice(1).join(':');
+  var data = null;
+  if(type==='guodi'){ var g = GUODI.find(function(x){return x.id===id;}); data = {type:'guodi', id:id, name:g.name, price:g.price, status:g.status, img:g.img}; }
+  else if(type==='side'){ data = {type:'side', id:id, name:id, price:ZONE_PRICE[zoneOf(id)], status:SIDE_STATUS[id]||'on', zone:zoneOf(id)}; }
+  else { var d = DRINKS.find(function(x){return x.name===id;}); data = {type:'drink', id:id, name:d.name, price:d.price, status:d.status}; }
+  editState = data;
+  document.getElementById('ed-name').value = data.name;
+  var pg = document.getElementById('ed-price-group');
+  var label = data.type==='side' ? '分区单价（元/份，改后全分区同步）' : '售价（元）';
+  pg.innerHTML = '<div class="og-t">'+label+'</div><div class="opt-row"><span class="opt sel"><input style="width:56px;border:none;background:transparent;text-align:center;font-weight:800;color:var(--red);font-size:15px" id="ed-p0" value="'+data.price+'"></span></div>';
+  var zg = document.getElementById('ed-zone-group');
+  if(data.type==='side'){
+    zg.style.display = 'block';
+    document.getElementById('ed-zones').innerHTML = ZONE_ORDER.map(function(z){
+      return '<span class="opt'+(z===data.zone?' sel':'')+'" onclick="editState.zone='+z+';openDishEdit(\''+key+'\')">'+z+' 元区</span>';
+    }).join('');
+  } else zg.style.display = 'none';
+  pickEditStatus(data.status);
+  document.getElementById('mask').classList.add('show');
+  document.getElementById('dish-sheet').classList.add('show');
+}
+function zoneOf(name){ for(var i=0;i<ZONE_ORDER.length;i++){ var z=ZONE_ORDER[i]; if(ZONES[z].indexOf(name)>=0) return z; } return 2; }
+function pickEditStatus(st){
+  ['on','soldout','off'].forEach(function(s){
+    document.getElementById('ed-st-'+s).classList.toggle('sel', s===st);
+  });
+  if(editState) editState.status = st;
+}
+function saveDishEdit(){
+  var name = document.getElementById('ed-name').value || editState.name;
+  var p0 = parseFloat(document.getElementById('ed-p0').value) || 0;
+  var d = editState;
+  if(d.type==='guodi'){
+    var g = GUODI.find(function(x){return x.id===d.id;});
+    g.name = name; g.price = p0; g.status = d.status;
+  } else if(d.type==='side'){
+    var z = d.zone, zi = ZONES[z].indexOf(d.id);
+    if(zi>=0) ZONES[z].splice(zi,1);
+    ZONES[d.zone].push(name);
+    if(d.id!==name){ delete SIDE_STATUS[d.id]; }
+    SIDE_STATUS[name] = d.status;
+    ZONE_PRICE[d.zone] = p0;
+  } else {
+    var dr = DRINKS.find(function(x){return x.name===d.id;});
+    dr.name = name; dr.price = p0; dr.status = d.status;
+  }
+  cart.forEach(function(i){ if(i.name===d.id) i.name = name; });
+  closeAll(); refreshCart(); renderDishes(); renderCats(); renderMerchantDishes(); renderHome();
+  toast('已保存，顾客端即时生效');
+}
+
+/* 订单管理 */
+var moTab = '全部';
+function renderMerchantOrders(){
+  var chips = ['全部','待接单','制作中','待取餐','已完成'];
+  document.getElementById('mo-chips').innerHTML = chips.map(function(c){
+    return '<span class="m-chip'+(c===moTab?' active':'')+'" onclick="moTab=\''+c+'\';renderMerchantOrders()">'+c+'</span>';
+  }).join('');
+  var list = moTab==='全部' ? MORDERS : MORDERS.filter(function(o){return o.status===moTab;});
+  var h = '';
+  if(!list.length) h = '<div style="text-align:center;color:var(--muted);font-size:12px;padding:50px 0">暂无相关订单</div>';
+  list.forEach(function(o){
+    var act = '';
+    if(o.status==='待接单') act = '<button class="m-act" onclick="moAction(\''+o.no+'\')">接单</button>';
+    else if(o.status==='制作中') act = '<button class="m-act" onclick="moAction(\''+o.no+'\')">出餐</button>';
+    else if(o.status==='待取餐') act = '<button class="m-act ghost" onclick="toast(\'📢 已叫号：请 '+o.no+' 取餐\')">叫号</button>';
+    else act = '<span style="font-size:11px;color:#bbb">已完成</span>';
+    h += '<div class="m-order-card">' +
+      '<div class="mo-head"><span><span class="mo-no">'+o.no+'</span><span class="mo-type">'+o.type+' · '+o.time+'</span></span><span class="ord-status '+stClass(o.status)+'">'+o.status+'</span></div>' +
+      '<div class="mo-items">'+o.items+'</div>' +
+      '<div class="mo-foot"><span class="mo-total">合计 <b>'+fmt(o.total)+'</b></span>'+act+'</div></div>';
+  });
+  document.getElementById('mo-list').innerHTML = h;
+}
+function moAction(no){
+  var o = MORDERS.find(function(x){return x.no===no;});
+  if(!o) return;
+  if(o.status==='待接单'){ o.status='制作中'; toast('已接单，后厨开始制作'); }
+  else if(o.status==='制作中'){ o.status='待取餐'; toast('已出餐，叫号 '+o.no); }
+  var co = orders.find(function(x){return x.no===no;});
+  if(co) co.status = o.status;
+  renderMerchantOrders(); renderMerchantHome(); drawOrders('全部');
+}
+
+/* 配菜柜设置 */
+function renderMerchantCabinet(){
+  var h = '';
+  ZONE_ORDER.forEach(function(z){
+    h += '<div class="zone-input-row"><div class="zi-name">'+ZONE_ICO[z]+' '+z+' 元区<small>在架 '+ZONES[z].length+' 款配菜</small></div>' +
+      '<input id="zc-'+z+'" value="'+ZONE_PRICE[z]+'"><span style="font-size:11px;color:var(--muted)">元/份</span></div>';
+  });
+  document.getElementById('mc-zones').innerHTML = h;
+  var ih = '';
+  ZONE_ORDER.forEach(function(z){
+    ih += '<div style="font-size:11px;color:var(--muted);margin:10px 0 6px">'+z+' 元区</div>';
+    ZONES[z].forEach(function(n){
+      var st = SIDE_STATUS[n]||'on';
+      ih += '<div class="zone-input-row"><div class="zi-name" style="font-weight:600;font-size:13px">'+n+'</div>' +
+        '<span class="m-chip'+(st==='on'?' active':'')+'" onclick="SIDE_STATUS[\''+n+'\']=SIDE_STATUS[\''+n+'\']===\'on\'?\'off\':\'on\';renderMerchantCabinet()">'+(st==='on'?'在架':'下架')+'</span>' +
+        (st!=='off' ? '<span class="m-chip'+(st==='soldout'?' active':'')+'" onclick="SIDE_STATUS[\''+n+'\']=SIDE_STATUS[\''+n+'\']===\'soldout\'?\'on\':\'soldout\';renderMerchantCabinet()">售罄</span>' : '') +
+        '</div>';
+    });
+  });
+  document.getElementById('mc-items').innerHTML = ih;
+}
+function saveCabinet(){
+  ZONE_ORDER.forEach(function(z){
+    var v = parseFloat(document.getElementById('zc-'+z).value);
+    if(v>0) ZONE_PRICE[z] = v;
+  });
+  renderDishes(); renderCats(); renderHome();
+  toast('分区单价已保存，顾客端即时生效');
+}
+
+/* 营销设置 */
+function renderMerchantMkt(){
+  document.getElementById('mk-earn').value = RULES.earnPerYuan;
+  document.getElementById('mk-rate').value = RULES.pointsPerYuan;
+  document.getElementById('mk-max').value = RULES.maxDeductRatio;
+  document.getElementById('mk-new').value = RULES.newUserCoupon;
+  document.getElementById('mk-inv').value = RULES.inviterPoints;
+  document.getElementById('mk-disc').value = MEM.discount;
+  document.getElementById('mk-maxoff').value = MEM.maxOff;
+  document.getElementById('mk-fee').value = MEM.fee;
+  document.getElementById('mk-mon').value = MEM.mon;
+  document.getElementById('mk-wed').value = MEM.wed;
+}
+function saveMkt(){
+  RULES.earnPerYuan = parseFloat(document.getElementById('mk-earn').value)||1;
+  RULES.pointsPerYuan = parseInt(document.getElementById('mk-rate').value)||100;
+  RULES.maxDeductRatio = parseFloat(document.getElementById('mk-max').value)||50;
+  RULES.newUserCoupon = parseFloat(document.getElementById('mk-new').value)||0;
+  RULES.inviterPoints = parseInt(document.getElementById('mk-inv').value)||0;
+  MEM.discount = Math.min(99, Math.max(50, parseFloat(document.getElementById('mk-disc').value)||88));
+  MEM.maxOff = Math.max(0, parseFloat(document.getElementById('mk-maxoff').value)||0);
+  MEM.fee = Math.max(0, parseFloat(document.getElementById('mk-fee').value)||0);
+  MEM.mon = Math.max(0, parseFloat(document.getElementById('mk-mon').value)||0);
+  MEM.wed = Math.max(0, parseFloat(document.getElementById('mk-wed').value)||0);
+  toast('营销/会员规则已保存，顾客端即时生效');
+}
+
+/* 会员管理 */
+var MEMBERS = [
+  {name:'张女士', phone:'138****6621', points:1286, total:1286, inviter:'—'},
+  {name:'微信用户_7788', phone:'159****3302', points:500, total:96, inviter:'张女士'},
+  {name:'李朋友', phone:'186****0917', points:320, total:322, inviter:'—'},
+  {name:'王兄弟', phone:'135****4420', points:80, total:80, inviter:'李朋友'},
+  {name:'陈先生', phone:'137****8855', points:56, total:56, inviter:'—'}
+];
+function renderMerchantMembers(){
+  var h = '';
+  MEMBERS.forEach(function(m){
+    h += '<div class="m-member-row"><span class="mm-ava">👤</span>' +
+      '<div class="mm-info"><div class="mm-name">'+m.name+'</div><div class="mm-meta">'+m.phone+' · 累计消费 '+fmt(m.total)+(m.inviter!=='—'?' · 邀请人 '+m.inviter:'')+'</div></div>' +
+      '<div class="mm-pts"><b>'+m.points+'</b><small>积分</small></div>' +
+      '<span class="m-edit-btn" onclick="toast(\'演示：积分人工调整（留操作记录）\')">调整</span></div>';
+  });
+  document.getElementById('mm-list').innerHTML = h;
+}
+
+/* 门店设置 */
+function renderMerchantSettings(){
+  document.getElementById('set-hours').value = STORE.hours;
+  document.getElementById('set-min').value = STORE.minOrder;
+  document.getElementById('set-fee').value = STORE.deliveryFee;
+  document.getElementById('set-phone').value = STORE.phone;
+  document.getElementById('set-addr').value = STORE.addr;
+  document.getElementById('set-notice').value = STORE.notice;
+  document.getElementById('set-open').className = 'switch' + (STORE.open?' on':'');
+}
+document.getElementById('set-open').onclick = function(){
+  STORE.open = !STORE.open;
+  this.className = 'switch' + (STORE.open?' on':'');
+  renderHome(); renderMerchantHome();
+  toast(STORE.open ? '已开始营业' : '已打烊，顾客端暂停接单');
+};
+function saveSettings(){
+  STORE.hours = document.getElementById('set-hours').value;
+  STORE.minOrder = parseInt(document.getElementById('set-min').value)||0;
+  STORE.deliveryFee = parseFloat(document.getElementById('set-fee').value)||0;
+  STORE.phone = document.getElementById('set-phone').value;
+  STORE.addr = document.getElementById('set-addr').value;
+  STORE.notice = document.getElementById('set-notice').value;
+  renderHome(); refreshCart(); renderProfile();
+  toast('设置已保存，顾客端即时生效');
+}
+
+/* 经营数据 */
+(function drawStats(){
+  var data = [860,1020,940,1180,1260,1350,1286];
+  var max = Math.max.apply(null, data);
+  document.getElementById('ms-chart').innerHTML = data.map(function(v){
+    return '<div class="bar"><span class="b-val">'+v+'</span><div class="b-col" style="height:'+Math.round(v/max*100)+'%"></div></div>';
+  }).join('');
+})();
+
+/* 工具 */
+function toast(msg){
+  var t = document.getElementById('toast');
+  t.textContent = msg; t.classList.add('show');
+  clearTimeout(t._timer);
+  t._timer = setTimeout(function(){t.classList.remove('show');}, 1800);
+}
+
+/* ================= 初始化 ================= */
+/* 右滑返回上一页（模拟小程序侧滑手势，作用于内容区） */
+(function(){
+  var body = document.getElementById('screen-body');
+  var tsX = 0, tsY = 0, tOK = false;
+  body.addEventListener('touchstart', function(e){
+    tsX = e.touches[0].clientX; tsY = e.touches[0].clientY; tOK = true;
+  }, {passive:true});
+  body.addEventListener('touchend', function(e){
+    if(!tOK) return; tOK = false;
+    var dx = e.changedTouches[0].clientX - tsX, dy = e.changedTouches[0].clientY - tsY;
+    if(dx > 80 && Math.abs(dy) < 60 && TAB_PAGES.indexOf(curPage)===-1) navBack();
+  }, {passive:true});
+})();
+
+renderHome(); renderBanners(); renderNoticeTicker(); renderCats(); renderDishes(); renderOrders(); refreshCart(); renderProfile(); renderInvite();
+showPage('page-home');
+</script>
+</body>
+</html>

@@ -1,0 +1,2 @@
+{"_id":"store","open":true,"hours":"10:00 - 21:30","minOrder":20,"deliveryFee":0,"phone":"13882709647","addr":"HMC华茂中心 F1","notice":"今日鲜鱼已到店！霸王辣啵啵鱼第二份锅底半价，欢迎下单～"}
+{"_id":"rules","earnPerYuan":1,"pointsPerYuan":20,"maxDeductRatio":50,"newUserCoupon":10,"inviterPoints":100,"discount":88,"maxOff":5,"fee":8,"mon":3,"wed":5,"rcOn":true,"rcTiers":[{"r":100,"g":6},{"r":200,"g":15},{"r":300,"g":25}]}

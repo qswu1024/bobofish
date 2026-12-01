@@ -1,0 +1,31 @@
+.page { padding: 24rpx; }
+.bcard { background: linear-gradient(135deg, #e23a2e, #ff7a45); border-radius: 24rpx; padding: 44rpx; color: #fff; }
+.b-label { font-size: 26rpx; opacity: .85; }
+.b-num { font-size: 64rpx; font-weight: 800; margin-top: 10rpx; }
+
+.sec { background: #fff; border-radius: 20rpx; margin-top: 20rpx; padding: 24rpx; }
+.sec-t { font-size: 30rpx; font-weight: 700; color: #2b2320; margin-bottom: 20rpx; }
+.tiers { display: flex; gap: 20rpx; }
+.tier { position: relative; flex: 1; text-align: center; padding: 28rpx 0; border-radius: 16rpx; background: #f7f1e8; border: 2rpx solid transparent; }
+.tier.on { background: #fdeeea; border-color: #e23a2e; }
+.t-r { font-size: 30rpx; font-weight: 700; color: #2b2320; }
+.t-g { font-size: 26rpx; color: #e23a2e; font-weight: 700; margin-top: 8rpx; }
+.t-badge { position: absolute; top: 0; right: 0; background: #e23a2e; color: #fff; font-size: 20rpx; padding: 4rpx 14rpx; border-radius: 0 14rpx 0 14rpx; }
+.off { font-size: 24rpx; color: #a08d80; padding: 10rpx 0; }
+
+.custom { display: flex; align-items: center; margin-top: 24rpx; padding: 18rpx 20rpx; background: #f7f1e8; border-radius: 12rpx; }
+.c-label { font-size: 26rpx; color: #6b5b50; width: 180rpx; flex-shrink: 0; }
+.c-input { flex: 1; font-size: 30rpx; color: #2b2320; }
+.c-unit { font-size: 26rpx; color: #6b5b50; }
+
+.pay { margin-top: 32rpx; background: #e23a2e; color: #fff; text-align: center; font-size: 32rpx; font-weight: 800; padding: 26rpx 0; border-radius: 48rpx; }
+.pay.dis { opacity: .6; }
+.tip { text-align: center; font-size: 22rpx; color: #c9bcae; margin: 18rpx 0 8rpx; }
+
+.empty { text-align: center; color: #c9bcae; font-size: 26rpx; padding: 30rpx 0; }
+.lg { display: flex; justify-content: space-between; align-items: center; padding: 22rpx 0; border-bottom: 1rpx solid #f3ece3; }
+.lg:last-child { border-bottom: none; }
+.lg-r { font-size: 28rpx; color: #2b2320; }
+.lg-g { color: #e23a2e; font-weight: 600; }
+.lg-t { font-size: 22rpx; color: #a08d80; margin-top: 6rpx; }
+.lg-d { font-size: 30rpx; font-weight: 700; color: #e23a2e; }

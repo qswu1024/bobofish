@@ -1,0 +1,69 @@
+<view class="page" wx:if="{{loading}}">
+  <view class="empty">加载中…</view>
+</view>
+
+<view class="page" wx:elif="{{!o}}">
+  <view class="empty">订单不存在或已过期</view>
+</view>
+
+<view class="page" wx:else>
+  <!-- 取餐码（堂食/自提） -->
+  <view class="pick-code" wx:if="{{o.pickupCode}}">
+    <view class="pc-l">
+      <view class="pc-t">取餐码</view>
+      <view class="pc-d">商家叫号取餐，请留意播报</view>
+    </view>
+    <view class="pc-n">{{o.pickupCode}}</view>
+  </view>
+
+  <!-- 状态时间线 -->
+  <view class="sec">
+    <view class="status-big">{{o.status}}</view>
+    <view class="timeline">
+      <view class="tl-item" wx:for="{{steps}}" wx:key="*this">
+        <view class="tl-dot {{curStep >= index + 1 ? 'done' : ''}}"></view>
+        <view class="tl-line" wx:if="{{index < steps.length - 1}}"></view>
+        <view class="tl-name {{curStep >= index + 1 ? 'on' : ''}}">{{item}}</view>
+      </view>
+    </view>
+    <view class="meta">就餐方式：{{o.type}}<text wx:if="{{o.tableNo}}"> · 桌号 {{o.tableNo}}</text></view>
+    <view class="meta" wx:if="{{o.cname}}">联系人：{{o.cname}}</view>
+    <view class="meta" wx:if="{{o.contact}}">联系电话：{{o.contact}}</view>
+    <view class="meta" wx:if="{{o.address}}">配送地址：{{o.address}}</view>
+    <view class="meta" wx:if="{{payTypeText}}">支付方式：{{payTypeText}}</view>
+    <view class="meta" wx:if="{{o.remark}}">备注：{{o.remark}}</view>
+    <view class="meta">下单时间：{{o.time}}</view>
+  </view>
+
+  <!-- 商品 -->
+  <view class="sec">
+    <view class="sec-t">商品明细</view>
+    <view class="oi" wx:for="{{items}}" wx:key="key">
+      <view class="oi-l">
+        <view class="oi-name">{{item.name}}</view>
+        <view class="oi-spec" wx:if="{{item.spec}}">{{item.spec}}</view>
+      </view>
+      <view class="oi-r">
+        <text class="oi-qty">×{{item.qty}}</text>
+        <text class="oi-price">{{item.priceText}}</text>
+      </view>
+    </view>
+  </view>
+
+  <!-- 金额 -->
+  <view class="sec">
+    <view class="row"><text>商品小计</text><text class="v">{{subtotalText}}</text></view>
+    <view class="row" wx:if="{{couponOffText}}"><text>抵用券抵扣</text><text class="v red">{{couponOffText}}</text></view>
+    <view class="row" wx:if="{{memberOffText}}"><text>会员优惠</text><text class="v red">{{memberOffText}}</text></view>
+    <view class="row" wx:if="{{deductText}}"><text>积分抵扣</text><text class="v red">{{deductText}}</text></view>
+    <view class="row" wx:if="{{feeText}}"><text>配送费</text><text class="v">{{feeText}}</text></view>
+    <view class="row total"><text>实付</text><text class="v red">{{totalText}}</text></view>
+  </view>
+
+  <view class="btn-row">
+    <view class="btn-ghost" bindtap="load">刷新状态</view>
+    <view class="btn-main" bindtap="again">再来一单</view>
+  </view>
+</view>
+
+<include src="../../components/fcart.wxml" />

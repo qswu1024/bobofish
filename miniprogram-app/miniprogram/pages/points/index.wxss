@@ -1,0 +1,17 @@
+.page { padding: 24rpx; }
+.pcard { background: linear-gradient(135deg, #e23a2e, #ff7a45); border-radius: 24rpx; padding: 44rpx; text-align: center; color: #fff; }
+.p-num { font-size: 64rpx; font-weight: 800; }
+.p-k { font-size: 26rpx; opacity: .85; margin-top: 8rpx; }
+
+.rules { background: #fff; border-radius: 20rpx; margin-top: 20rpx; padding: 24rpx; }
+.r-item { font-size: 26rpx; color: #6b5b50; padding: 10rpx 0; }
+
+.sec { background: #fff; border-radius: 20rpx; margin-top: 20rpx; padding: 24rpx; }
+.sec-t { font-size: 30rpx; font-weight: 700; color: #2b2320; margin-bottom: 8rpx; }
+.empty { text-align: center; color: #c9bcae; font-size: 26rpx; padding: 40rpx 0; }
+.lg { display: flex; justify-content: space-between; align-items: center; padding: 22rpx 0; border-bottom: 1rpx solid #f3ece3; }
+.lg:last-child { border-bottom: none; }
+.lg-r { font-size: 28rpx; color: #2b2320; }
+.lg-t { font-size: 22rpx; color: #a08d80; margin-top: 6rpx; }
+.lg-d { font-size: 32rpx; font-weight: 700; color: #8a7568; }
+.lg-d.plus { color: #e23a2e; }

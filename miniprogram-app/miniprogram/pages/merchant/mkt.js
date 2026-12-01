@@ -1,0 +1,126 @@
+// 商家营销：充值活动配置 + 活动套餐管理（增/改/删全字段）
+const api = require('../../utils/api');
+const util = require('../../utils/util');
+const nav = require('./nav');
+
+Page(Object.assign({}, nav, {
+  data: Object.assign(nav.data(), {
+    cur: '/pages/merchant/mkt',
+    rcOn: true, tiers: [],
+    packs: [], psheet: null, pshow: false
+  }),
+  onShow() {
+    if (!nav.guard()) return;
+    this.setData({ cur: '/pages/merchant/mkt' });
+    this.load();
+  },
+  load() {
+    api.call('menu.get').then(m => {
+      getApp().globalData.menu = m;
+      const r = m.rules || {};
+      this.setData({ rcOn: !!r.rcOn, tiers: (r.rcTiers || []).map(t => Object.assign({}, t)) });
+      this.setData({ packs: (m.packs || []).map(p => Object.assign({}, p, { priceText: util.fmt(p.price), origText: util.fmt(p.orig) })) });
+    });
+  },
+  /* ---- 充值活动 ---- */
+  togRc() { this.setData({ rcOn: !this.data.rcOn }, () => this.saveRc()); },
+  tierF(e) {
+    const { i, k } = e.currentTarget.dataset;
+    const tiers = this.data.tiers.slice();
+    tiers[i] = Object.assign({}, tiers[i], { [k]: Number(e.detail.value) || 0 });
+    this.setData({ tiers });
+  },
+  saveRc() {
+    api.call('settings.save', { rules: { rcOn: this.data.rcOn, rcTiers: this.data.tiers } }).then(() => {
+      wx.showToast({ title: '充值活动已保存', icon: 'success' });
+    });
+  },
+
+  /* ---- 套餐管理 ---- */
+  pAdd() {
+    this.setData({ pshow: true, psheet: {
+      _id: '', id: '', name: '', tag: '', price: '', orig: '', desc: '',
+      detailText: '', pot: 1, drinks: 0, sidesText: '', saveManual: '', soldout: false
+    } });
+  },
+  editPack(e) {
+    const i = e.currentTarget.dataset.i;
+    const p = this.data.packs[i];
+    const c = p.calc || { pot: 0, sides: [], drinks: 0 };
+    this.setData({ pshow: true, psheet: {
+      _id: p._id || '', id: p.id || '',
+      name: p.name, tag: p.tag || '', price: p.price, orig: p.orig, desc: p.desc || '',
+      detailText: (p.detail || []).join('\n'),
+      pot: c.pot || 0, drinks: c.drinks || 0,
+      sidesText: (c.sides || []).map(x => x[0] + ':' + x[1]).join(','),
+      saveManual: (typeof p.saveManual === 'number') ? p.saveManual : '',
+      soldout: !!p.soldout
+    } });
+  },
+  pClose() { this.setData({ pshow: false }); },
+  pF(e) {
+    const k = e.currentTarget.dataset.k;
+    const psheet = Object.assign({}, this.data.psheet);
+    psheet[k] = e.detail.value;
+    this.setData({ psheet });
+  },
+  togPSold() {
+    const psheet = Object.assign({}, this.data.psheet);
+    psheet.soldout = !psheet.soldout;
+    this.setData({ psheet });
+  },
+  pMove(e) {
+    const i = e.currentTarget.dataset.i, d = Number(e.currentTarget.dataset.d);
+    const packs = this.data.packs.slice();
+    const j = i + d;
+    if (j < 0 || j >= packs.length) return;
+    const t = packs[i]; packs[i] = packs[j]; packs[j] = t;
+    this.setData({ packs });
+    api.call('menu.sortPacks', { order: packs.map(p => p._id || p.id) }).then(() => {
+      wx.showToast({ title: '排序已保存', icon: 'success' });
+    });
+  },
+  pDel(e) {
+    const i = e.currentTarget.dataset.i;
+    const p = this.data.packs[i];
+    wx.showModal({
+      title: '删除套餐',
+      content: '确定删除「' + p.name + '」？删除后顾客端立即不可见。',
+      confirmColor: '#e23a2e',
+      success: r => {
+        if (!r.confirm) return;
+        api.call('menu.deleteDish', { kind: 'packs', id: p._id || p.id }).then(() => {
+          wx.showToast({ title: '已删除', icon: 'success' });
+          this.load();
+        });
+      }
+    });
+  },
+  pSave() {
+    const s = this.data.psheet;
+    if (!s.name) { wx.showToast({ title: '请填写套餐名称', icon: 'none' }); return; }
+    const price = Number(s.price);
+    if (!(price > 0)) { wx.showToast({ title: '请填写有效折扣价', icon: 'none' }); return; }
+    // 配菜区份数：文本 "2:2,10:3" → [[2,2],[10,3]]
+    const sides = String(s.sidesText || '')
+      .split(/[,，]/).map(x => x.split(/[:：]/)).filter(a => a.length === 2 && Number(a[0]) > 0)
+      .map(a => [Number(a[0]), Math.max(1, Number(a[1]) || 1)]);
+    const item = {
+      name: s.name, tag: String(s.tag || '').trim(), desc: s.desc || '',
+      price: Math.floor(price * 100) / 100,
+      orig: Number(s.orig) || 0,
+      detail: String(s.detailText || '').split('\n').map(x => x.trim()).filter(Boolean),
+      calc: { pot: Number(s.pot) || 0, sides, drinks: Number(s.drinks) || 0 },
+      soldout: !!s.soldout
+    };
+    const sm = Number(s.saveManual);
+    if (sm > 0) item.saveManual = Math.floor(sm * 100) / 100; // 手动省额优先，留空则系统自动计算
+    if (s._id) item._id = s._id;
+    else if (s.id) item.id = s.id;
+    api.call('menu.saveDish', { kind: 'packs', item }).then(() => {
+      wx.showToast({ title: '套餐已保存', icon: 'success' });
+      this.setData({ pshow: false });
+      this.load();
+    });
+  }
+}));

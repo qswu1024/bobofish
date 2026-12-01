@@ -1,0 +1,49 @@
+<view class="page">
+  <!-- 用户卡 -->
+  <view class="ucard" bindtap="login">
+    <view class="u-ava">🐟</view>
+    <view class="u-info">
+      <view class="u-name">{{user && (user.logged || user.openid) ? (user.nick || user.phone || '微信用户') : '点击登录'}}</view>
+      <view class="u-mem" wx:if="{{user.member}}">会员 · {{user.memberExp}} 到期</view>
+      <view class="u-mem gray" wx:else>未开通会员</view>
+    </view>
+    <view class="u-code">邀请码 {{user.code}}</view>
+  </view>
+
+  <!-- 资产条 -->
+  <view class="assets">
+    <view class="asset" data-url="/pages/recharge/index" bindtap="go">
+      <view class="a-v">{{balanceText}}</view><view class="a-k">余额</view>
+    </view>
+    <view class="asset" data-url="/pages/points/index" bindtap="go">
+      <view class="a-v">{{points}}</view><view class="a-k">积分</view>
+    </view>
+    <view class="asset" data-url="/pages/coupons/index" bindtap="go">
+      <view class="a-v">{{couponCount}}</view><view class="a-k">优惠券</view>
+    </view>
+    <view class="asset" data-url="/pages/member/index" bindtap="go">
+      <view class="a-v">{{user.member ? '生效中' : '未开通'}}</view><view class="a-k">会员</view>
+    </view>
+  </view>
+
+  <!-- 功能入口 -->
+  <view class="menu">
+    <view class="mi" data-url="/pages/member/index" bindtap="go"><text class="mi-ico">👑</text>会员中心<text class="arr">›</text></view>
+    <view class="mi" data-url="/pages/points/index" bindtap="go"><text class="mi-ico">⭐</text>我的积分<text class="arr">›</text></view>
+    <view class="mi" data-url="/pages/recharge/index" bindtap="go"><text class="mi-ico">💰</text>余额充值<text class="arr">›</text></view>
+    <view class="mi" data-url="/pages/coupons/index" bindtap="go"><text class="mi-ico">🎫</text>我的优惠券（{{couponCount}}）<text class="arr">›</text></view>
+    <view class="mi" data-url="/pages/invite/index" bindtap="go"><text class="mi-ico">🎁</text>邀请有礼（{{user.invited || 0}}人）<text class="arr">›</text></view>
+    <view class="mi" bindtap="goOrders"><text class="mi-ico">📋</text>我的订单<text class="arr">›</text></view>
+    <view class="mi" data-url="/pages/address/index" bindtap="go"><text class="mi-ico">📍</text>我的地址<text class="arr">›</text></view>
+    <view class="mi" data-url="/pages/privacy/index" bindtap="go"><text class="mi-ico">🔒</text>隐私服务政策<text class="arr">›</text></view>
+  </view>
+
+  <!-- 商家管理（仅授权手机号可见） -->
+  <view class="menu" wx:if="{{showMerchant}}">
+    <view class="mi" data-url="/pages/merchant/login" bindtap="go"><text class="mi-ico">🏪</text>商家管理<text class="arr">›</text></view>
+  </view>
+
+  <view class="foot">辣想想啵啵鱼 · HMC华茂中心F1</view>
+</view>
+
+<include src="../../components/fcart.wxml" />

@@ -1,0 +1,27 @@
+.page { padding: 24rpx 28rpx 120rpx; }
+.tip { font-size: 22rpx; color: #a08d80; background: #fff7ef; border-radius: 16rpx; padding: 18rpx 22rpx; line-height: 1.6; margin-bottom: 20rpx; }
+.cp { display: flex; align-items: center; background: #fff; border-radius: 20rpx; padding: 24rpx 26rpx; margin-bottom: 18rpx; box-shadow: 0 4rpx 16rpx rgba(190,150,120,.10); border-left: 8rpx solid #e23a2e; }
+.cp.off { border-left-color: #c9b8a8; }
+.cp.used { border-left-color: #c9b8a8; opacity: .75; }
+.cp.dis .cp-amt { filter: grayscale(1); }
+.cp-amt { width: 150rpx; text-align: center; color: #e23a2e; font-weight: 800; }
+.cp-amt .n { font-size: 52rpx; }
+.cp-amt .u { font-size: 24rpx; margin-left: 4rpx; }
+.cp-main { flex: 1; min-width: 0; }
+.cp-name { font-size: 27rpx; font-weight: 800; color: #2b2320; }
+.cp-desc { font-size: 20rpx; color: #8a7568; line-height: 1.5; margin: 6rpx 0; }
+.cp-date { font-size: 20rpx; color: #a08d80; }
+.cp-status { font-size: 22rpx; font-weight: 700; color: #2FA84F; }
+.cp.off .cp-status, .cp.used .cp-status { color: #b3a08f; }
+.empty { text-align: center; color: #a08d80; font-size: 26rpx; padding: 120rpx 0; }
+
+/* 优惠券说明列表 */
+.tip-title { font-size: 24rpx; font-weight: 700; color: #8a5a3b; margin-bottom: 14rpx; }
+.tip-row { display: flex; align-items: flex-start; margin-bottom: 12rpx; }
+.tip-row:last-child { margin-bottom: 0; }
+.tip-tag { flex-shrink: 0; font-size: 20rpx; font-weight: 700; border-radius: 8rpx; padding: 4rpx 12rpx; margin-right: 14rpx; margin-top: 4rpx; }
+.tip-tag.new { background: #ffe3d2; color: #e23a2e; }
+.tip-tag.mem { background: #fdeecb; color: #b07a1f; }
+.tip-tag.use { background: #e2efe0; color: #3d8a4f; }
+.tip-txt { flex: 1; font-size: 22rpx; color: #8a7263; line-height: 1.7; }
+.tip-txt .em { color: #e23a2e; font-weight: 700; }

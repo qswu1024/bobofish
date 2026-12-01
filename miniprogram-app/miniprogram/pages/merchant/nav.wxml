@@ -1,0 +1,7 @@
+<view class="m-nav">
+  <view wx:for="{{nav}}" wx:key="url" class="mn {{cur === item.url ? 'on' : ''}}" data-url="{{item.url}}" bindtap="go">
+    <view class="mn-ico">{{item.ico}}</view>
+    <view class="mn-t">{{item.name}}</view>
+  </view>
+</view>
+<view class="nav-ph"></view>

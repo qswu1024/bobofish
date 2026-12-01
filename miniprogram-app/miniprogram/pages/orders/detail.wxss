@@ -1,0 +1,38 @@
+.page { padding: 20rpx 24rpx 40rpx; }
+.sec { background: #fff; border-radius: 20rpx; padding: 28rpx 24rpx; margin-bottom: 20rpx; }
+.sec-t { font-size: 30rpx; font-weight: 700; color: #2b2320; margin-bottom: 20rpx; }
+.empty { text-align: center; padding: 120rpx 0; color: #a08d80; font-size: 28rpx; }
+
+.status-big { font-size: 40rpx; font-weight: 800; color: #e23a2e; margin-bottom: 28rpx; }
+.timeline { display: flex; margin-bottom: 24rpx; }
+.tl-item { flex: 1; position: relative; text-align: center; }
+.tl-dot { width: 20rpx; height: 20rpx; border-radius: 50%; background: #e5d9cb; margin: 0 auto; position: relative; z-index: 2; }
+.tl-dot.done { background: #e23a2e; }
+.tl-line { position: absolute; top: 8rpx; left: -50%; width: 200%; height: 4rpx; background: #e5d9cb; z-index: 1; }
+.tl-name { font-size: 22rpx; color: #a08d80; margin-top: 12rpx; }
+.tl-name.on { color: #2b2320; font-weight: 600; }
+.meta { font-size: 24rpx; color: #6b5b50; margin-top: 10rpx; }
+
+.oi { display: flex; justify-content: space-between; padding: 14rpx 0; border-bottom: 1rpx solid #f3ece3; }
+.oi:last-child { border-bottom: none; }
+.oi-name { font-size: 28rpx; color: #2b2320; font-weight: 500; }
+.oi-spec { font-size: 22rpx; color: #a08d80; margin-top: 4rpx; }
+.oi-r { text-align: right; }
+.oi-qty { font-size: 24rpx; color: #a08d80; margin-right: 16rpx; }
+.oi-price { font-size: 26rpx; color: #2b2320; font-weight: 600; }
+
+.row { display: flex; justify-content: space-between; padding: 10rpx 0; font-size: 26rpx; color: #6b5b50; }
+.row .v { color: #2b2320; font-weight: 500; }
+.row .v.red { color: #e23a2e; }
+.row.total { border-top: 1rpx solid #f3ece3; margin-top: 8rpx; padding-top: 18rpx; }
+.row.total .v { font-size: 34rpx; font-weight: 800; }
+
+.btn-row { display: flex; gap: 20rpx; margin-top: 10rpx; }
+.btn-ghost { flex: 1; text-align: center; padding: 22rpx 0; border-radius: 44rpx; border: 2rpx solid #e23a2e; color: #e23a2e; font-size: 30rpx; font-weight: 700; }
+.btn-main { flex: 1; text-align: center; padding: 22rpx 0; border-radius: 44rpx; background: #e23a2e; color: #fff; font-size: 30rpx; font-weight: 700; }
+
+/* 取餐码展示 */
+.pick-code { margin: 20rpx 24rpx 0; background: #fff7ef; border: 2rpx dashed #e23a2e; border-radius: 20rpx; padding: 26rpx 30rpx; display: flex; align-items: center; justify-content: space-between; }
+.pc-t { font-size: 28rpx; font-weight: 700; color: #2b2320; }
+.pc-d { font-size: 22rpx; color: #a08d80; margin-top: 6rpx; }
+.pc-n { font-size: 64rpx; font-weight: 800; color: #e23a2e; letter-spacing: 8rpx; font-family: 'DIN Alternate', monospace; }

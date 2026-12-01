@@ -1,0 +1,127 @@
+<view class="page">
+  <!-- 就餐方式 -->
+  <view class="sec">
+    <view class="sec-t">就餐方式</view>
+    <view class="type-row">
+      <view wx:for="{{types}}" wx:key="*this"
+        class="type-chip {{eatType === item ? 'on' : ''}}"
+        data-t="{{item}}" bindtap="pickType">{{item}}</view>
+    </view>
+    <view class="field" wx:if="{{eatType === '堂食'}}">
+      <text class="f-label">桌号<text class="f-opt">（选填）</text></text>
+      <input class="f-input" placeholder="可不填，如 A12" value="{{tableNo}}" bindinput="onTable" />
+    </view>
+    <view class="field" wx:if="{{eatType === '外送'}}">
+      <text class="f-label">联系人</text>
+      <input class="f-input" placeholder="收货人姓名" value="{{cname}}" bindinput="onCname" />
+    </view>
+    <view class="field" wx:if="{{eatType !== '堂食'}}">
+      <text class="f-label">{{eatType === '自提' ? '取餐手机号' : '配送联系电话'}}</text>
+      <input class="f-input" type="number" maxlength="11" placeholder="11位手机号" value="{{contact}}" bindinput="onContact" />
+    </view>
+    <view class="addr-card" wx:if="{{eatType === '外送'}}" bindtap="chooseAddr">
+      <block wx:if="{{addr}}">
+        <view class="addr-main">
+          <view class="addr-name">{{addr}}</view>
+          <view class="addr-sub" wx:if="{{addrDetail}}">{{addrDetail}}</view>
+          <view class="addr-sub ok">距门店约 {{addrDistText}} · 在配送范围内</view>
+        </view>
+        <view class="addr-edit">修改</view>
+      </block>
+      <block wx:else>
+        <view class="addr-main">
+          <view class="addr-name">请选择收货地址</view>
+          <view class="addr-sub">点击打开地图选点，仅支持门店 3 公里内配送</view>
+        </view>
+        <view class="addr-edit">去选择</view>
+      </block>
+    </view>
+  </view>
+
+  <!-- 商品清单 -->
+  <view class="sec">
+    <view class="sec-t">商品清单（{{count}} 件）</view>
+    <view class="oi" wx:for="{{items}}" wx:key="key">
+      <view class="oi-info">
+        <view class="oi-name">{{item.name}}</view>
+        <view class="oi-spec" wx:if="{{item.spec}}">{{item.spec}}</view>
+        <view class="oi-price">{{item.priceText}} <text class="oi-x">×{{item.qty}}</text></view>
+      </view>
+      <view class="stepper">
+        <view class="st-btn" data-key="{{item.key}}" data-d="-1" bindtap="op">−</view>
+        <view class="st-num">{{item.qty}}</view>
+        <view class="st-btn add" data-key="{{item.key}}" data-d="1" bindtap="op">+</view>
+      </view>
+    </view>
+  </view>
+
+  <!-- 优惠 -->
+  <view class="sec">
+    <view class="row">
+      <text>商品小计</text><text class="v">{{subtotalText}}</text>
+    </view>
+    <view class="row" wx:for="{{couponRows}}" wx:key="id">
+      <view style="flex:1;min-width:0">
+        <text>{{item.label}}</text>
+        <text class="muted" style="font-size:20rpx;display:block">{{item.sub}}</text>
+      </view>
+      <view class="switch {{couponSel === item.id ? 'on' : ''}}" data-id="{{item.id}}" bindtap="toggleCoupon"><view class="dot"></view></view>
+    </view>
+    <view class="row" wx:if="{{couponOffText}}">
+      <text>抵用券抵扣</text><text class="v red">{{couponOffText}}</text>
+    </view>
+    <view class="row" wx:if="{{couponTip}}">
+      <text class="muted">{{couponTip}}</text>
+    </view>
+    <view class="row" wx:if="{{memberOffText}}">
+      <text>会员优惠（88折 · 最高减5元）</text><text class="v red">{{memberOffText}}</text>
+    </view>
+    <view class="row">
+      <text>积分抵扣（{{points}} 积分，最高抵 {{maxDeduct}} 元）</text>
+      <view class="switch {{usePoints ? 'on' : ''}}" bindtap="togglePoints"><view class="dot"></view></view>
+    </view>
+    <view class="row" wx:if="{{eatType === '外送'}}">
+      <text>配送费</text><text class="v">{{feeText}}</text>
+    </view>
+  </view>
+
+  <view class="sec">
+    <view class="sec-t">订单备注</view>
+    <textarea class="rm-box" placeholder="口味偏好、忌口、餐具数量等（选填）" maxlength="100" value="{{remark}}" bindinput="onRemark"></textarea>
+    <view class="rm-count">{{remark.length}}/100</view>
+  </view>
+
+  <view class="earn">{{earnText}}</view>
+  <view class="ph"></view>
+
+  <!-- 底部结算条 -->
+  <view class="pay-bar">
+    <view class="pb-total">
+      <text class="pb-label">合计</text>
+      <text class="pb-amt">{{totalText}}</text>
+    </view>
+    <view class="pb-btn {{submitting ? 'dis' : ''}}" bindtap="submit">提交订单</view>
+  </view>
+</view>
+
+<!-- 支付面板 -->
+<view class="pay-mask {{showPay ? 'show' : ''}}"></view>
+<view class="pay-sheet {{showPay ? 'show' : ''}}">
+  <view class="ps-title">确认支付</view>
+  <view class="ps-amt">{{payTotalText}}<text class="ps-cur">元</text></view>
+  <view class="ps-bal">账户余额：{{balanceText}}元</view>
+  <view class="ps-list">
+    <view wx:for="{{payMethods}}" wx:key="key"
+      class="ps-item {{payMethod === item.key ? 'on' : ''}} {{item.ok ? '' : 'dis'}}"
+      data-k="{{item.key}}" bindtap="pickPay">
+      <view class="ps-ico">{{item.key === '余额' ? '💰' : (item.key === '微信' ? '💬' : '💰+')}}</view>
+      <view class="ps-info">
+        <view class="ps-name">{{item.name}}</view>
+        <view class="ps-desc" wx:if="{{item.desc}}">{{item.desc}}</view>
+      </view>
+      <view class="ps-radio {{payMethod === item.key ? 'on' : ''}}"></view>
+    </view>
+  </view>
+  <view class="ps-btn {{paying ? 'dis' : ''}}" bindtap="confirmPay">确认支付</view>
+  <view class="ps-skip" bindtap="skipPay">暂不支付，查看订单</view>
+</view>

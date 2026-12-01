@@ -1,0 +1,12 @@
+.page { padding: 24rpx; }
+.sec { background: #fff; border-radius: 20rpx; padding: 8rpx 24rpx; }
+.sec-t { font-size: 30rpx; font-weight: 700; color: #2b2320; padding: 20rpx 0 8rpx; }
+.empty { text-align: center; color: #c9bcae; font-size: 26rpx; padding: 40rpx 0; }
+.mb { display: flex; justify-content: space-between; align-items: center; padding: 24rpx 0; border-bottom: 1rpx solid #f3ece3; }
+.mb:last-child { border-bottom: none; }
+.mb-name { font-size: 28rpx; color: #2b2320; font-weight: 600; }
+.mb-inv { font-size: 20rpx; color: #e23a2e; background: #fdeeea; border-radius: 8rpx; padding: 2rpx 10rpx; font-weight: 400; margin-left: 10rpx; }
+.mb-phone { font-size: 22rpx; color: #a08d80; margin-top: 6rpx; }
+.mb-right { text-align: right; flex-shrink: 0; }
+.mb-points { font-size: 26rpx; color: #e23a2e; font-weight: 700; margin-bottom: 10rpx; }
+.tip { font-size: 22rpx; color: #a08d80; padding: 16rpx 8rpx; }

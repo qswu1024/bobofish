@@ -1,0 +1,79 @@
+<view class="page">
+  <!-- 充值活动 -->
+  <view class="sec">
+    <view class="sec-t">充值活动</view>
+    <view class="m-form-row">
+      <text class="fr-label">充值优惠活动</text>
+      <view class="m-switch {{rcOn ? 'on' : ''}}" bindtap="togRc"><view class="dot"></view></view>
+    </view>
+    <view class="tier-head">
+      <text class="th">充值档位</text><text class="th">充值金额（元）</text><text class="th">赠送金额（元）</text>
+    </view>
+    <view class="tier-row" wx:for="{{tiers}}" wx:key="r">
+      <text class="tr-l">档位{{index + 1}}</text>
+      <input class="tr-inp" type="number" value="{{item.r}}" data-i="{{index}}" data-k="r" bindinput="tierF" />
+      <input class="tr-inp" type="number" value="{{item.g}}" data-i="{{index}}" data-k="g" bindinput="tierF" />
+    </view>
+    <view class="m-btn" bindtap="saveRc">保存充值活动</view>
+  </view>
+
+  <!-- 套餐管理：新增/编辑/删除 -->
+  <view class="sec">
+    <view class="pk-head">
+      <view class="sec-t">活动套餐管理（{{packs.length}}）</view>
+      <view class="m-btn sm" bindtap="pAdd">＋ 新增套餐</view>
+    </view>
+    <view class="pk" wx:for="{{packs}}" wx:key="index">
+      <view class="pk-info">
+        <view class="pk-name">{{item.name}} <text class="pk-tag" wx:if="{{item.tag}}">{{item.tag}}</text><text class="pk-so-tag" wx:if="{{item.soldout}}">售罄</text></view>
+        <view class="pk-desc">{{item.desc}}</view>
+      </view>
+      <view class="pk-right">
+        <view class="pk-price">
+          <text class="pk-orig">{{item.origText}}</text>
+          <text class="pk-cur">{{item.priceText}}</text>
+        </view>
+        <view class="pk-ops">
+          <view class="op-btn mv" data-i="{{index}}" data-d="-1" bindtap="pMove" wx:if="{{index > 0}}">↑ 上移</view>
+          <view class="op-btn mv" data-i="{{index}}" data-d="1" bindtap="pMove" wx:if="{{index < packs.length - 1}}">↓ 下移</view>
+          <view class="op-btn" data-i="{{index}}" bindtap="editPack">编辑</view>
+          <view class="op-btn del" data-i="{{index}}" bindtap="pDel">删除</view>
+        </view>
+      </view>
+    </view>
+  </view>
+
+  <view class="tip">「比单点最高可省」默认按锅底最高价自动计算；填写"手动省额"则以手动值为准。删除后顾客端立即不可见。</view>
+
+  <!-- 套餐编辑弹层 -->
+  <view class="mask" wx:if="{{pshow}}" bindtap="pClose"></view>
+  <view class="sheet" wx:if="{{pshow}}">
+    <view class="sh-t">{{psheet._id || psheet.id ? '编辑套餐' : '新增套餐'}}</view>
+    <view class="m-form-row"><text class="fr-label">套餐名称</text><input class="fr-input" value="{{psheet.name}}" data-k="name" bindinput="pF" /></view>
+    <view class="m-form-row"><text class="fr-label">折扣价（元）</text><input class="fr-input" type="digit" value="{{psheet.price}}" data-k="price" bindinput="pF" /></view>
+    <view class="m-form-row"><text class="fr-label">原价（元）</text><input class="fr-input" type="digit" value="{{psheet.orig}}" data-k="orig" bindinput="pF" /></view>
+    <view class="m-form-row"><text class="fr-label">角标文字</text><input class="fr-input" value="{{psheet.tag}}" data-k="tag" bindinput="pF" placeholder="如 人气TOP1，留空不显示" /></view>
+    <view class="m-form-row col"><text class="fr-label">套餐简介</text><textarea class="fr-area" value="{{psheet.desc}}" data-k="desc" bindinput="pF" maxlength="100" auto-height placeholder="如 任意锅底×2 · 4人份主食任选" /></view>
+    <view class="m-form-row col">
+      <text class="fr-label">详情明细（每行一条）</text>
+      <textarea class="fr-area" value="{{psheet.detailText}}" data-k="detailText" bindinput="pF" maxlength="300" auto-height placeholder="任意锅底 ×2（第二份锅底半价）&#10;4人份主食任选&#10;砂锅现做" />
+    </view>
+    <view class="sheet-sub">省额自动计算（比单点最高可省）</view>
+    <view class="calc-row">
+      <view class="cr"><text class="cr-l">锅底份数</text><input class="cr-inp" type="digit" value="{{psheet.pot}}" data-k="pot" bindinput="pF" /></view>
+      <view class="cr"><text class="cr-l">饮料份数</text><input class="cr-inp" type="digit" value="{{psheet.drinks}}" data-k="drinks" bindinput="pF" /></view>
+    </view>
+    <view class="m-form-row col">
+      <text class="fr-label">配菜区份数（格式：元区:份数，逗号分隔）</text>
+      <input class="fr-input" value="{{psheet.sidesText}}" data-k="sidesText" bindinput="pF" placeholder="如 2:2,10:3" />
+    </view>
+    <view class="m-form-row col">
+      <text class="fr-label">手动省额（元，留空则自动计算）</text>
+      <input class="fr-input" type="digit" value="{{psheet.saveManual}}" data-k="saveManual" bindinput="pF" placeholder="如 7.2" />
+    </view>
+    <view class="m-form-row"><text class="fr-label">{{psheet.soldout ? '已售罄（顾客端不可购买）' : '供应中'}}</text><view class="m-switch {{psheet.soldout ? 'on' : ''}}" bindtap="togPSold"><view class="dot"></view></view></view>
+    <view class="m-btn" bindtap="pSave">保存</view>
+  </view>
+
+  <include src="nav.wxml" />
+</view>

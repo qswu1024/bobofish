@@ -1,0 +1,44 @@
+<view class="page">
+  <!-- 余额卡 -->
+  <view class="bcard">
+    <view class="b-label">当前余额</view>
+    <view class="b-num">{{balanceText}}</view>
+  </view>
+
+  <!-- 档位 -->
+  <view class="sec">
+    <view class="sec-t">选择充值档位</view>
+    <view class="tiers" wx:if="{{rcOn}}">
+      <view class="tier {{sel === index ? 'on' : ''}}" wx:for="{{tiers}}" wx:key="r"
+        data-i="{{index}}" bindtap="pick">
+        <view class="t-r">充{{item.r}}元</view>
+        <view class="t-g">送{{item.g}}元</view>
+        <view class="t-badge" wx:if="{{sel === index}}">已选</view>
+      </view>
+    </view>
+    <view class="off" wx:else>充值活动暂未开启，可直接自定义金额充值</view>
+    <view class="custom">
+      <text class="c-label">自定义金额</text>
+      <input class="c-input" type="digit" placeholder="输入金额" value="{{custom}}" bindinput="onCustom" />
+      <text class="c-unit">元</text>
+    </view>
+  </view>
+
+  <view class="pay {{paying ? 'dis' : ''}}" bindtap="pay">立即充值</view>
+  <view class="tip">充值金额即时到账、长期有效 · 演示模式不产生真实扣款</view>
+
+  <!-- 记录 -->
+  <view class="sec">
+    <view class="sec-t">充值记录</view>
+    <view wx:if="{{logs.length === 0}}" class="empty">暂无充值记录</view>
+    <view class="lg" wx:for="{{logs}}" wx:key="index">
+      <view class="lg-l">
+        <view class="lg-r">充值 {{item.pay}} 元<text wx:if="{{item.gift > 0}}" class="lg-g"> 送{{item.gift}}元</text></view>
+        <view class="lg-t">{{item.time}}</view>
+      </view>
+      <view class="lg-d">+{{item.pay + item.gift}}元</view>
+    </view>
+  </view>
+</view>
+
+<include src="../../components/fcart.wxml" />

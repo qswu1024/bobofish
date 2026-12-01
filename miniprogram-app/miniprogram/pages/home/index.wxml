@@ -1,0 +1,145 @@
+<view class="page">
+  <!-- 广告轮播 -->
+  <swiper class="banner" autoplay circular interval="3200" duration="450" bindchange="onBannerChange">
+    <swiper-item wx:for="{{banners}}" wx:key="index">
+      <view class="bn-slide" data-cat="{{item.cap.indexOf('配菜柜')>-1?'配菜柜':'锅底'}}" bindtap="goMenu">
+        <image wx:if="{{item.img}}" src="{{item.img}}" mode="aspectFill" class="bn-img" />
+        <view wx:else class="bn-img bn-ph">{{item.cap}}</view>
+        <view class="bn-cap">{{item.cap}}<text class="bn-sub">{{item.sub}}</text></view>
+      </view>
+    </swiper-item>
+  </swiper>
+  <view class="bn-dots">
+    <view wx:for="{{banners}}" wx:key="index" class="dot {{bnCur===index?'on':''}}"></view>
+  </view>
+
+  <!-- 活动通知：向上翻滚 -->
+  <view class="notice card" bindtap="openNotices">
+    <text class="n-ico">📢</text>
+    <swiper class="n-swiper" vertical autoplay circular interval="3500" duration="400">
+      <swiper-item wx:for="{{notices}}" wx:key="index">
+        <view class="n-row">{{item.content}}</view>
+      </swiper-item>
+    </swiper>
+    <text class="n-arrow">›</text>
+  </view>
+
+  <!-- 账户余额和积分 -->
+  <view class="asset">
+    <view class="as-cell" bindtap="goRecharge"><view class="as-v">{{user ? user.balance : '—'}}<text wx:if="{{user}}" class="as-unit">元</text></view><view class="as-l">余额·充值</view></view>
+    <view class="as-div"></view>
+    <view class="as-cell" bindtap="goPoints"><view class="as-v">{{user ? user.points : '—'}}</view><view class="as-l">我的积分</view></view>
+    <view class="as-div"></view>
+    <view class="as-cell" bindtap="goCoupons"><view class="as-v">{{couponCount}}</view><view class="as-l">优惠券</view></view>
+    <view class="as-cta" bindtap="goMember">会员中心 ›</view>
+  </view>
+
+  <!-- 就餐方式 -->
+  <view class="eat card">
+    <view class="es-title">请选择就餐方式（结算时可修改）</view>
+    <view class="es-opts">
+      <view class="es-opt {{eatType==='堂食'?'sel':''}}" data-type="堂食" bindtap="pickEat">🍽️ 堂食<text class="es-sub">店内现做</text></view>
+      <view class="es-opt {{eatType==='自提'?'sel':''}}" data-type="自提" bindtap="pickEat">🛍️ 自提<text class="es-sub">凭号取餐</text></view>
+      <view class="es-opt {{eatType==='外送'?'sel':''}}" data-type="外送" bindtap="pickEat">🛵 外送<text class="es-sub">{{feeText}}</text></view>
+    </view>
+  </view>
+
+  <!-- 活动套餐 -->
+  <view class="sec"><view class="sec-h"><view class="t"><text class="em">限时优惠</text>活动套餐</view><view class="more" data-cat="锅底" bindtap="goMenu">去凑单 ›</view></view></view>
+  <scroll-view scroll-x class="pack-scroll">
+    <view class="pack-card" wx:for="{{packs.act}}" wx:key="id" data-id="{{item.id}}" bindtap="openPack">
+      <view class="pk-img">
+        <image wx:if="{{item.img}}" src="{{item.img}}" mode="aspectFill" class="pk-photo" />
+        <view wx:else class="pk-ph">{{item.name}}</view>
+        <text wx:if="{{item.soldout}}" class="pk-so">已售罄</text>
+      </view>
+      <view class="pk-body">
+        <view class="pk-name"><text wx:if="{{item.tag}}" class="tag">{{item.tag}}</text>{{item.name}}</view>
+        <view class="pk-desc">{{item.desc}}</view>
+        <view class="pk-bottom"><text class="pk-price">{{item.price}}<text class="pk-orig">元</text><text class="pk-old">/单点{{item.orig}}元</text></text><text class="pk-buy">{{item.soldout ? '已售罄' : '查看详情'}}</text></view>
+      </view>
+    </view>
+  </scroll-view>
+
+  <!-- 自由畅选入口 -->
+  <view class="sec"><view class="sec-h"><view class="t"><text class="em">自由畅选</text>配菜柜 · 饮料柜</view><view class="more" data-cat="配菜柜" bindtap="goMenu">去选购 ›</view></view></view>
+  <view class="entry-row">
+    <view class="entry-card" data-cat="配菜柜" bindtap="goMenu"><image class="ec-img" src="/images/base/allDishes.jpg" mode="aspectFill" /><view class="ec-t">自选配菜柜</view><view class="ec-s">2/3/4/10 元分区 · 按份自选</view></view>
+    <view class="entry-card" data-cat="饮料" bindtap="goMenu"><image class="ec-img" src="/images/base/drinks.jpg" mode="aspectFill" /><view class="ec-t">饮料柜</view><view class="ec-s">可乐 / 雪碧 / 芬达 / 醒目</view></view>
+  </view>
+
+  <view class="home-foot">营业时间 {{store.hours}} ｜ 门店电话 {{store.phone}}\n辣想想啵啵鱼 · 一口就入迷 🐟</view>
+
+  <!-- 套餐详情弹层（可自选下单） -->
+  <view class="mask {{showPack?'show':''}}" bindtap="closeSheet"></view>
+  <view class="sheet {{showPack?'show':''}}">
+    <view class="sh-head">
+      <view class="sh-img">
+        <image wx:if="{{packSheet.img}}" src="{{packSheet.img}}" mode="aspectFill" class="pk-photo" />
+        <view wx:else class="pk-ph">{{packSheet.name}}</view>
+      </view>
+      <view style="flex:1">
+        <view class="sh-name">{{packSheet.name}}</view>
+        <view class="sh-desc">{{packSheet.desc}}</view>
+        <view class="sh-price">{{packSheet.price}}元 <text class="sh-old">单点{{packSheet.orig}}元</text></view>
+      </view>
+    </view>
+    <view class="opt-group"><view class="og-t">套餐包含（按规则自选）</view>
+      <view class="pkd-row" wx:for="{{packSheet.detail}}" wx:key="index">✔ {{item}}</view>
+      <view class="pkd-row muted">ℹ 套餐为活动一口价，不再叠加会员优惠</view>
+    </view>
+    <block wx:if="{{!packSheet.soldout}}">
+      <view class="opt-group" wx:for="{{pkGroups}}" wx:for-item="g" wx:key="key">
+        <view class="og-t">{{g.title}}<text class="og-need">{{g.fixed ? '（固定）' : '（已选 ' + pkSel[g.key].pkTotal + ' / ' + g.need + ' 份）'}}</text></view>
+        <view wx:if="{{g.fixed}}" class="pkd-row">✔ {{g.fixedName}}</view>
+        <view wx:else class="pk-opts">
+          <view wx:for="{{g.opts}}" wx:key="*this"
+            class="pk-chip {{pkSel[g.key][item] > 0 ? 'on' : ''}}"
+            data-gkey="{{g.key}}" data-name="{{item}}" bindtap="pkPick">
+            {{item}}{{pkSel[g.key][item] > 1 ? ' ×' + pkSel[g.key][item] : ''}}
+            <text wx:if="{{pkSel[g.key][item] > 0}}" class="pk-minus" data-gkey="{{g.key}}" data-name="{{item}}" catchtap="pkSub">−</text>
+          </view>
+        </view>
+      </view>
+      <view class="pk-save ok" wx:if="{{pkReady}}">✓ 已选齐，所选项打包为套餐价 {{packSheet.price}}元 结算</view>
+      <view class="pk-save" wx:else>还需选择 {{pkNeed - pkDone}} 份，选满后按套餐价结算</view>
+      <button class="sh-cta {{pkReady?'':'dis'}}" bindtap="confirmPack">加入购物车（{{packSheet.price}}元）</button>
+    </block>
+    <block wx:else>
+      <view class="pk-save so">该套餐今日已售罄，暂不可购买</view>
+      <button class="sh-cta" bindtap="closeSheet">我知道了</button>
+    </block>
+  </view>
+
+  <!-- 公告详情弹层 -->
+  <view class="mask {{showNotice?'show':''}}" bindtap="closeSheet"></view>
+  <view class="sheet {{showNotice?'show':''}}">
+    <view class="sh-name">📢 活动通知</view>
+    <view class="ns-item" wx:for="{{notices}}" wx:key="index">
+      <text class="ns-t">{{item.title}}</text><text class="ns-time">{{item.time}}</text>
+      <view class="ns-c">{{item.content}}</view>
+    </view>
+    <button class="sh-cta" bindtap="closeSheet">我知道了</button>
+  </view>
+
+  <!-- 隐私政策同意弹窗（未同意过的用户首次打开弹出，同意后不再提示） -->
+  <view class="pmask {{showPrivacy?'show':''}}"></view>
+  <view class="pdialog {{showPrivacy?'show':''}}">
+    <view class="pd-title">辣想想啵啵鱼隐私政策提示</view>
+    <view class="pd-body">欢迎您使用辣想想啵啵鱼小程序。为更好地保护您的个人信息安全，请您仔细阅读并充分理解<text class="pd-link" catchtap="goPrivacy">《辣想想啵啵鱼隐私服务政策》</text>，如您同意<text class="pd-link" catchtap="goPrivacy">《辣想想啵啵鱼隐私服务政策》</text>的全部内容，请点击"同意"开始使用我们的服务。</view>
+    <button class="pd-agree" bindtap="agreePrivacy">同意</button>
+    <view class="pd-dis" bindtap="disagreePrivacy">不同意，仅浏览</view>
+  </view>
+
+  <!-- 首次授权弹层：微信昵称 + 手机号（拒绝可跳过，不影响点餐） -->
+  <view class="mask {{showWelcome?'show':''}}"></view>
+  <view class="sheet wl {{showWelcome?'show':''}}">
+    <view class="sh-name">🐟 欢迎来到辣想想啵啵鱼</view>
+    <view class="w-tip">授权微信昵称与手机号，可享会员服务、订单通知。点击下方输入框，微信会自动弹出你的昵称建议，点选即可、无需手动输入（有多个候选时会全部列出供你挑选）。也可以跳过，稍后在「我的」页绑定。</view>
+    <view class="w-field"><input type="nickname" class="w-inp" focus="{{showWelcome}}" placeholder="点这里，自动弹出微信昵称建议" value="{{nick}}" bindinput="onNick" bindblur="onNick" adjusted-position="{{false}}" cursor-spacing="20" /></view>
+    <button class="w-btn main" open-type="getPhoneNumber" bindgetphonenumber="onGetPhone">📱 一键授权手机号并绑定</button>
+    <button class="w-btn skip" bindtap="skipWelcome">暂不绑定，先去点餐</button>
+  </view>
+</view>
+
+<include src="../../components/fcart.wxml" />

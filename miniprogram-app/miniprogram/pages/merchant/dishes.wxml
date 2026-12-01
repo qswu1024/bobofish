@@ -1,0 +1,47 @@
+<view class="page">
+  <view class="seg">
+    <view class="sg {{kind === 'guodi' ? 'on' : ''}}" data-k="guodi" bindtap="pick">锅底</view>
+    <view class="sg {{kind === 'drinks' ? 'on' : ''}}" data-k="drinks" bindtap="pick">饮料</view>
+  </view>
+
+  <view class="sec">
+    <block wx:if="{{kind === 'guodi'}}">
+      <view class="di" wx:for="{{guodi}}" wx:key="id" data-i="{{index}}" bindtap="edit">
+        <view class="di-info">
+          <view class="di-name">{{item.name}} <text class="so-tag" wx:if="{{item.soldout}}">售罄</text> <text class="off-tag" wx:if="{{item.status === 'off'}}">已下架</text></view>
+          <view class="di-sub">{{item.sub}}</view>
+          <view class="di-intro" wx:if="{{item.intro}}">{{item.intro}}</view>
+        </view>
+        <view class="di-price">{{item.priceText}}</view>
+      </view>
+    </block>
+    <block wx:else>
+      <view class="di" wx:for="{{drinks}}" wx:key="name" data-i="{{index}}" bindtap="edit">
+        <view class="di-info">
+          <view class="di-name">{{item.ico}} {{item.name}} <text class="so-tag" wx:if="{{item.soldout}}">售罄</text> <text class="off-tag" wx:if="{{item.status === 'off'}}">已下架</text></view>
+        </view>
+        <view class="di-price">{{item.priceText}}</view>
+      </view>
+    </block>
+  </view>
+
+  <view class="m-btn add" bindtap="add">＋ 新增{{kind === 'guodi' ? '锅底' : '饮料'}}</view>
+  <view class="ver-tag">菜品管理 v6 · 缓存{{drinks.length + guodi.length}}项</view>
+
+  <!-- 编辑弹层 -->
+  <view class="mask" wx:if="{{show}}" bindtap="close"></view>
+  <view class="sheet" wx:if="{{show}}">
+    <view class="sh-t">{{sheet.id ? '编辑' : '新增'}}{{kind === 'guodi' ? '锅底' : '饮料'}}</view>
+    <view class="m-form-row"><text class="fr-label">名称</text><input class="fr-input" value="{{sheet.name}}" data-k="name" bindinput="f" placeholder="如 霸王辣啵啵鱼" /></view>
+    <view class="m-form-row"><text class="fr-label">价格（元）</text><input class="fr-input" type="digit" value="{{sheet.price}}" data-k="price" bindinput="f" placeholder="如 23" /></view>
+    <block wx:if="{{kind === 'guodi'}}">
+      <view class="m-form-row"><text class="fr-label">一句话简介</text><input class="fr-input" value="{{sheet.sub}}" data-k="sub" bindinput="f" placeholder="如 招牌必点 · 鲜辣入魂" /></view>
+      <view class="m-form-row"><text class="fr-label">配料介绍</text><input class="fr-input" value="{{sheet.intro}}" data-k="intro" bindinput="f" placeholder="如 XX锅底料包 200g · 无骨龙利鱼片 250g" /></view>
+    </block>
+    <view class="m-form-row"><text class="fr-label">{{sheet.status === 'on' ? '在售中' : '已下架'}}</text><view class="m-switch {{sheet.status === 'on' ? 'on' : ''}}" bindtap="tog"><view class="dot"></view></view></view>
+    <view class="m-form-row"><text class="fr-label">{{sheet.soldout ? '已售罄（顾客不可加购）' : '供应中'}}</text><view class="m-switch {{sheet.soldout ? 'on' : ''}}" bindtap="togSold"><view class="dot"></view></view></view>
+    <view class="m-btn" bindtap="save">保存</view>
+  </view>
+
+  <include src="nav.wxml" />
+</view>

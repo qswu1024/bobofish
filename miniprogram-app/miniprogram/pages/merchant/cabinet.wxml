@@ -1,0 +1,28 @@
+<view class="page">
+  <view class="tip-top">修改后即时保存并同步到顾客点餐页</view>
+
+  <view class="sec" wx:for="{{zones}}" wx:key="zone" wx:for-index="i">
+    <view class="zh">
+      <view class="zh-t">{{item.ico}} {{item.zone}}元区</view>
+      <view class="zh-price">
+        <text class="zh-l">分区单价</text>
+        <input class="zh-inp" type="number" value="{{item.price}}" data-i="{{i}}" bindinput="price" />
+        <text class="zh-u">元/份</text>
+        <view class="m-btn sm" data-i="{{i}}" bindtap="savePrice">保存</view>
+      </view>
+    </view>
+    <view class="chips">
+      <view class="chip {{it.soldout ? 'chip-so' : ''}}" wx:for="{{item.items}}" wx:for-item="it" wx:key="name">
+        <text data-i="{{i}}" data-name="{{it.name}}" bindtap="togItem">{{it.name}}{{it.soldout ? ' · 售罄' : ''}}</text>
+        <text class="x" data-i="{{i}}" data-name="{{it.name}}" catchtap="delItem">×</text>
+      </view>
+    </view>
+    <view class="chip-tip">点菜品名切换售罄 / 恢复供应，点 × 删除</view>
+    <view class="add-row">
+      <input class="add-inp" placeholder="新增菜品名称，点添加确认" value="{{item.new}}" data-i="{{i}}" bindinput="newItem" bindconfirm="addItem" />
+      <view class="m-btn sm" data-i="{{i}}" bindtap="addItem">添加</view>
+    </view>
+  </view>
+
+  <include src="nav.wxml" />
+</view>

@@ -1,0 +1,17 @@
+.page { padding: 24rpx; }
+.tip-top { font-size: 22rpx; color: #a08d80; margin-bottom: 16rpx; }
+.sec { background: #fff; border-radius: 20rpx; padding: 24rpx; margin-bottom: 20rpx; }
+.zh { padding-bottom: 16rpx; border-bottom: 1rpx solid #f3ece3; }
+.zh-t { font-size: 30rpx; font-weight: 800; color: #2b2320; margin-bottom: 14rpx; }
+.zh-price { display: flex; align-items: center; }
+.zh-l { font-size: 24rpx; color: #6b5b50; margin-right: 12rpx; }
+.zh-inp { width: 110rpx; font-size: 28rpx; color: #e23a2e; font-weight: 700; background: #f7f1e8; border-radius: 10rpx; padding: 8rpx 14rpx; text-align: center; }
+.zh-u { font-size: 24rpx; color: #6b5b50; margin: 0 20rpx 0 8rpx; }
+.chips { display: flex; flex-wrap: wrap; gap: 14rpx; padding: 20rpx 0; }
+.chip { font-size: 24rpx; color: #2b2320; background: #f7f1e8; border-radius: 26rpx; padding: 10rpx 22rpx; }
+.chip .x { color: #e23a2e; font-weight: 800; margin-left: 8rpx; }
+.add-row { display: flex; align-items: center; gap: 16rpx; }
+.add-inp { flex: 1; font-size: 26rpx; background: #f7f1e8; border-radius: 12rpx; padding: 16rpx 20rpx; }
+
+.chip-so { background: #e8e0d5; color: #a08d80; text-decoration: line-through; }
+.chip-tip { font-size: 20rpx; color: #c9bcae; padding-bottom: 6rpx; }

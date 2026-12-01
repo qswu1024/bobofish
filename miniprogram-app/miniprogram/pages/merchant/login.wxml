@@ -1,0 +1,19 @@
+<view class="page">
+  <image class="logo-img" src="/images/logo.jpeg" mode="aspectFit" />
+  <view class="t">辣想想啵啵鱼 · 商家管理</view>
+  <view class="d">HMC华茂中心F1</view>
+  <block wx:if="{{mock}}">
+    <view class="field">
+      <input class="inp" type="number" maxlength="11" placeholder="商家手机号" value="{{phone}}" bindinput="onPhone" />
+    </view>
+    <view class="field">
+      <input class="inp" password placeholder="登录口令" value="{{pwd}}" bindinput="onPwd" />
+    </view>
+    <view class="btn" bindtap="login">登 录</view>
+    <view class="tip">仅限授权手机号登录 · 演示：13349117787 / 198973</view>
+  </block>
+  <block wx:else>
+    <view class="btn" bindtap="login">管理员身份验证</view>
+    <view class="tip">以微信 openid 在云端管理员名单（superman）中验证，仅管理员可进入</view>
+  </block>
+</view>

@@ -1,0 +1,27 @@
+<view class="page">
+  <scroll-view scroll-x class="tabs">
+    <view wx:for="{{tabs}}" wx:key="*this" class="tab {{tab === item ? 'on' : ''}}" data-t="{{item}}" bindtap="pick">{{item}}</view>
+  </scroll-view>
+
+  <view wx:if="{{loading}}" class="empty">加载中…</view>
+  <view wx:elif="{{shown.length === 0}}" class="empty">暂无{{tab === '全部' ? '' : '「' + tab + '」'}}订单</view>
+
+  <block wx:else>
+    <view class="ocard" wx:for="{{shown}}" wx:key="no">
+      <view class="oc-head" data-no="{{item.no}}" bindtap="detail">
+        <text class="oc-no">{{item.no}} · {{item.type}}<text wx:if="{{item.tableNo}}"> · 桌{{item.tableNo}}</text></text>
+        <text class="oc-status">{{item.status}}</text>
+      </view>
+      <view class="oc-body" data-no="{{item.no}}" bindtap="detail">
+        <view class="oc-name">{{item.title}} <text class="oc-more" wx:if="{{item.more}}">{{item.more}}</text></view>
+        <view class="oc-time">{{item.time}}</view>
+      </view>
+      <view class="oc-foot">
+        <text class="oc-total">{{item.totalText}}</text>
+        <view class="m-btn sm" wx:if="{{item.act}}" data-no="{{item.no}}" catchtap="act">{{item.act}}</view>
+      </view>
+    </view>
+  </block>
+
+  <include src="nav.wxml" />
+</view>

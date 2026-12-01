@@ -1,0 +1,26 @@
+<view class="page">
+  <view class="pcard">
+    <view class="p-num">{{points}}</view>
+    <view class="p-k">当前积分</view>
+  </view>
+
+  <view class="rules">
+    <view class="r-item">消费 {{earnPerYuan}} 元 = {{earnPerYuan}} 积分（按实付金额累计）</view>
+    <view class="r-item">{{pointsPerYuan}} 积分 = 1 元，结算时最高抵商品优惠后金额的 {{maxDeductRatio}}%</view>
+    <view class="r-item">积分抵扣在结算页开关控制，默认关闭</view>
+  </view>
+
+  <view class="sec">
+    <view class="sec-t">积分明细</view>
+    <view wx:if="{{logs.length === 0}}" class="empty">暂无积分记录</view>
+    <view class="lg" wx:for="{{logs}}" wx:key="index">
+      <view class="lg-l">
+        <view class="lg-r">{{item.reason}}</view>
+        <view class="lg-t">{{item.time}}</view>
+      </view>
+      <view class="lg-d {{item.delta >= 0 ? 'plus' : ''}}">{{item.delta >= 0 ? '+' : ''}}{{item.delta}}</view>
+    </view>
+  </view>
+</view>
+
+<include src="../../components/fcart.wxml" />

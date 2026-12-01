@@ -1,0 +1,45 @@
+<view class="page">
+  <!-- 会员卡 -->
+  <view class="mcard" wx:if="{{user && user.member}}">
+    <view class="mc-badge">👑 尊享会员</view>
+    <view class="mc-exp">{{user.memberExp}} 到期</view>
+    <view class="mc-tip">88折与抵用券结算时可叠加 · 先抵扣后打折</view>
+  </view>
+  <view class="mcard gray" wx:else>
+    <view class="mc-badge">👑 尊享会员</view>
+    <view class="mc-tip">开通后立享全部权益</view>
+  </view>
+
+  <!-- 权益 -->
+  <view class="sec">
+    <view class="sec-t">会员权益</view>
+    <view class="bene">
+      <view class="b-ico">折扣</view>
+      <view class="b-info">
+        <view class="b-t">全单 {{discount}} 折，最高减 {{maxOff}} 元</view>
+        <view class="b-d">每单自动计算，与积分抵扣可叠加</view>
+      </view>
+    </view>
+    <view class="bene">
+      <view class="b-ico">周一</view>
+      <view class="b-info">
+        <view class="b-t">每周一发一张 {{monText}} 抵用券（仅周一可用）</view>
+        <view class="b-d">限抵一份 {{mon}} 元及以内配菜/饮料，可与88折叠加</view>
+      </view>
+    </view>
+    <view class="bene">
+      <view class="b-ico">周三</view>
+      <view class="b-info">
+        <view class="b-t">每周三发一张 {{wedText}} 抵用券（仅周三可用）</view>
+        <view class="b-d">限抵一份 {{wed}} 元及以内配菜/饮料，先抵扣后88折</view>
+      </view>
+    </view>
+  </view>
+
+  <view class="buy {{buying ? 'dis' : ''}}" bindtap="buy">
+    {{user && user.member ? '续费一个月（' + fee + '元/月）' : '立即开通（' + fee + '元/月）'}}
+  </view>
+  <view class="tip">开通即代表同意《会员服务协议》 · 演示模式不产生真实扣款</view>
+</view>
+
+<include src="../../components/fcart.wxml" />

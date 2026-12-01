@@ -1,0 +1,14 @@
+/* 隐私服务政策 */
+.doc { padding: 30rpx 34rpx 60rpx; background: #fff; min-height: 100vh; }
+.doc-title { font-size: 38rpx; font-weight: 700; color: #2b2320; text-align: center; margin-bottom: 16rpx; }
+.doc-meta { font-size: 24rpx; color: #a08d80; text-align: center; margin-bottom: 6rpx; }
+.h { font-size: 30rpx; font-weight: 700; color: #2b2320; margin: 36rpx 0 14rpx; }
+.sub { font-size: 27rpx; font-weight: 700; color: #4a3b32; margin: 20rpx 0 10rpx; }
+.p { font-size: 26rpx; color: #55463d; line-height: 1.8; margin-bottom: 12rpx; text-align: justify; }
+.p.b { font-weight: 700; color: #2b2320; }
+.tbl { border: 2rpx solid #e8ddd0; border-radius: 10rpx; overflow: hidden; margin: 10rpx 0 20rpx; }
+.tr { display: flex; border-bottom: 2rpx solid #efe6da; }
+.tr:last-child { border-bottom: none; }
+.tr.th { background: #f7f1e8; font-weight: 700; }
+.td { flex: 1; padding: 14rpx 16rpx; font-size: 23rpx; color: #55463d; line-height: 1.6; }
+.back-btn { margin-top: 40rpx; background: #e23a2e; color: #fff; font-size: 28rpx; font-weight: 700; border-radius: 44rpx; padding: 20rpx 0; }

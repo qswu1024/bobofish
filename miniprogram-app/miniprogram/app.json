@@ -1,0 +1,52 @@
+{
+  "pages": [
+    "pages/home/index",
+    "pages/menu/index",
+    "pages/checkout/index",
+    "pages/orders/index",
+    "pages/orders/detail",
+    "pages/address/index",
+    "pages/profile/index",
+    "pages/member/index",
+    "pages/coupons/index",
+    "pages/points/index",
+    "pages/recharge/index",
+    "pages/invite/index",
+    "pages/privacy/index",
+    "pages/merchant/login",
+    "pages/merchant/home",
+    "pages/merchant/dishes",
+    "pages/merchant/orders",
+    "pages/merchant/cabinet",
+    "pages/merchant/mkt",
+    "pages/merchant/members",
+    "pages/merchant/settings"
+  ],
+  "window": {
+    "navigationBarBackgroundColor": "#FFF6EC",
+    "navigationBarTitleText": "辣想想啵啵鱼",
+    "navigationBarTextStyle": "black",
+    "backgroundColor": "#FFF6EC"
+  },
+  "tabBar": {
+    "color": "#8a7568",
+    "selectedColor": "#E23A2E",
+    "backgroundColor": "#ffffff",
+    "borderStyle": "white",
+    "list": [
+      { "pagePath": "pages/home/index", "text": "首页" },
+      { "pagePath": "pages/menu/index", "text": "点餐" },
+      { "pagePath": "pages/orders/index", "text": "订单" },
+      { "pagePath": "pages/profile/index", "text": "我的" }
+    ]
+  },
+  "style": "v2",
+  "sitemapLocation": "sitemap.json",
+  "lazyCodeLoading": "requiredComponents",
+  "permission": {
+    "scope.userLocation": {
+      "desc": "用于选择外送地址并判断是否在门店配送范围内"
+    }
+  },
+  "requiredPrivateInfos": ["chooseLocation"]
+}

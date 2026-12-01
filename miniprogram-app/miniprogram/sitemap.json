@@ -1,0 +1,4 @@
+{
+  "desc": "辣想想啵啵鱼点餐小程序",
+  "rules": [{ "action": "allow", "page": "*" }]
+}

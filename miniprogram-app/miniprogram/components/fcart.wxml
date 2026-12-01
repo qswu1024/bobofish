@@ -1,0 +1,5 @@
+<!-- 悬浮购物车角标：购物车非空时在非点餐页右侧显示，点击回点餐页 -->
+<view class="fcart" wx:if="{{cartCount > 0}}" bindtap="goCart">
+  <text class="fcart-ico">🛒</text>
+  <view class="fcart-badge">{{cartCount}}</view>
+</view>

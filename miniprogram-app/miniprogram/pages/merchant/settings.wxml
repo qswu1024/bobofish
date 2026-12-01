@@ -1,0 +1,38 @@
+<view class="page" wx:if="{{store && rules}}">
+  <!-- 门店状态 -->
+  <view class="sec">
+    <view class="sec-t">门店状态</view>
+    <view class="m-form-row">
+      <text class="fr-label">{{store.open ? '营业中' : '已打烊（暂停接单）'}}</text>
+      <view class="m-switch {{store.open ? 'on' : ''}}" bindtap="togOpen"><view class="dot"></view></view>
+    </view>
+    <view class="m-form-row"><text class="fr-label">营业时间</text><input class="fr-input" value="{{store.hours}}" data-k="hours" bindinput="fStore" /></view>
+    <view class="m-form-row"><text class="fr-label">起送价（元）</text><input class="fr-input" type="digit" value="{{store.minOrder}}" data-k="minOrder" bindinput="fStore" /></view>
+    <view class="m-form-row"><text class="fr-label">配送费（元）</text><input class="fr-input" type="digit" value="{{store.deliveryFee}}" data-k="deliveryFee" bindinput="fStore" /></view>
+    <view class="m-form-row"><text class="fr-label">门店电话</text><input class="fr-input" value="{{store.phone}}" data-k="phone" bindinput="fStore" /></view>
+    <view class="m-form-row"><text class="fr-label">门店地址</text><input class="fr-input" value="{{store.addr}}" data-k="addr" bindinput="fStore" /></view>
+    <view class="m-form-row col"><text class="fr-label">门店公告</text><textarea class="fr-area" value="{{store.notice}}" data-k="notice" bindinput="fStore" maxlength="200" auto-height /></view>
+  </view>
+
+  <!-- 会员与积分规则 -->
+  <view class="sec">
+    <view class="sec-t">会员与积分规则</view>
+    <view class="m-form-row"><text class="fr-label">会员折扣（如88）</text><input class="fr-input" type="number" value="{{rules.discount}}" data-k="discount" bindinput="fRules" /></view>
+    <view class="m-form-row"><text class="fr-label">折扣最高减（元）</text><input class="fr-input" type="digit" value="{{rules.maxOff}}" data-k="maxOff" bindinput="fRules" /></view>
+    <view class="m-form-row"><text class="fr-label">会员费（元/月）</text><input class="fr-input" type="digit" value="{{rules.fee}}" data-k="fee" bindinput="fRules" /></view>
+    <view class="m-form-row"><text class="fr-label">周一会员日抵（元）</text><input class="fr-input" type="digit" value="{{rules.mon}}" data-k="mon" bindinput="fRules" /></view>
+    <view class="m-form-row"><text class="fr-label">周三会员日抵（元）</text><input class="fr-input" type="digit" value="{{rules.wed}}" data-k="wed" bindinput="fRules" /></view>
+    <view class="m-form-row"><text class="fr-label">消费1元得积分</text><input class="fr-input" type="number" value="{{rules.earnPerYuan}}" data-k="earnPerYuan" bindinput="fRules" /></view>
+    <view class="fr-note">{{rules.pointsPerYuan || 100}} 积分 = 1 元；抵扣上限为优惠后金额的 {{rules.maxDeductRatio || 50}}%</view>
+    <view class="m-form-row"><text class="fr-label">积分抵扣上限（%）</text><input class="fr-input" type="number" value="{{rules.maxDeductRatio}}" data-k="maxDeductRatio" bindinput="fRules" /></view>
+    <view class="m-form-row"><text class="fr-label">积分兑换比（积分/元）</text><input class="fr-input" type="number" value="{{rules.pointsPerYuan}}" data-k="pointsPerYuan" bindinput="fRules" /></view>
+    <view class="m-form-row"><text class="fr-label">新人券（元）</text><input class="fr-input" type="digit" value="{{rules.newUserCoupon}}" data-k="newUserCoupon" bindinput="fRules" /></view>
+    <view class="m-form-row"><text class="fr-label">邀请奖励（积分）</text><input class="fr-input" type="number" value="{{rules.inviterPoints}}" data-k="inviterPoints" bindinput="fRules" /></view>
+  </view>
+
+  <view class="m-btn {{saving ? 'dis' : ''}}" bindtap="save">保存全部设置</view>
+  <view class="logout" bindtap="logout">退出商家管理</view>
+
+  <include src="nav.wxml" />
+</view>
+<view wx:else class="empty">加载中…</view>

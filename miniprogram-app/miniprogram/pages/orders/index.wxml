@@ -1,0 +1,33 @@
+<view class="page">
+  <view class="tabs">
+    <view wx:for="{{tabs}}" wx:key="*this"
+      class="tab {{cur === item ? 'on' : ''}}"
+      data-t="{{item}}" bindtap="pick">{{item}}</view>
+  </view>
+
+  <view wx:if="{{loading}}" class="empty">加载中…</view>
+  <view wx:elif="{{shown.length === 0}}" class="empty">
+    <view class="e-ico">🍽</view>
+    <view class="e-t">{{cur === '全部' ? '还没有订单' : '暂无「' + cur + '」订单'}}</view>
+    <view class="e-btn" bindtap="goMenu">去点餐</view>
+  </view>
+
+  <view wx:else class="olist">
+    <view class="ocard" wx:for="{{shown}}" wx:key="no" data-no="{{item.no}}" bindtap="goDetail">
+      <view class="oc-head">
+        <text class="oc-no">单号 {{item.no}}</text>
+        <text class="oc-status {{item.done ? 'done' : ''}}">{{item.status}}</text>
+      </view>
+      <view class="oc-body">
+        <view class="oc-name">{{item.title}}</view>
+        <view class="oc-more" wx:if="{{item.more}}">{{item.more}}</view>
+      </view>
+      <view class="oc-foot">
+        <text class="oc-time">{{item.time}}</text>
+        <text class="oc-total">{{item.totalText}}</text>
+      </view>
+    </view>
+  </view>
+</view>
+
+<include src="../../components/fcart.wxml" />
