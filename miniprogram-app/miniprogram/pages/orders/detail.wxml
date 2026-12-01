@@ -3,12 +3,16 @@
 </view>
 
 <view class="page" wx:elif="{{!o}}">
-  <view class="empty">订单不存在或已过期</view>
+  <view class="empty">
+    <view class="e-ico">🍽</view>
+    <view class="e-t">{{err || '订单不存在或已过期'}}</view>
+    <view class="e-btn" bindtap="load">重新加载</view>
+  </view>
 </view>
 
 <view class="page" wx:else>
-  <!-- 取餐码（堂食/自提/外卖，支付后显示） -->
-  <view class="pick-code" wx:if="{{o.pickupCode && o.paid}}">
+  <!-- 取餐码（堂食/自提）：未支付不展示，避免拿没付钱的码去取餐 -->
+  <view class="pick-code" wx:if="{{o.pickupCode && o.paid !== false}}">
     <view class="pc-l">
       <view class="pc-t">取餐码</view>
       <view class="pc-d">商家叫号取餐，请留意播报</view>
@@ -18,11 +22,16 @@
 
   <!-- 状态时间线 -->
   <view class="sec">
-    <view class="status-big">{{o.status}}</view>
-    <view class="timeline">
+    <view class="status-big {{statusGray ? 'gray' : ''}}">{{o.status}}</view>
+
+    <!-- 待支付：不画流程图，直接给一句提示 -->
+    <view class="hint hot" wx:if="{{needPay}}">订单待支付，超时未支付将自动取消，请尽快完成支付</view>
+    <view class="hint" wx:elif="{{statusGray}}">{{cancelReason || (o.status === '已退款' ? '款项已按原支付方式退回' : '订单已关闭')}}</view>
+
+    <view class="timeline" wx:if="{{showTimeline}}">
       <view class="tl-item" wx:for="{{steps}}" wx:key="*this">
         <view class="tl-dot {{curStep >= index + 1 ? 'done' : ''}}"></view>
-        <view class="tl-line" wx:if="{{index < steps.length - 1}}"></view>
+        <view class="tl-line {{curStep >= index + 2 ? 'done' : ''}}" wx:if="{{index < steps.length - 1}}"></view>
         <view class="tl-name {{curStep >= index + 1 ? 'on' : ''}}">{{item}}</view>
       </view>
     </view>
@@ -32,7 +41,8 @@
     <view class="meta" wx:if="{{o.address}}">配送地址：{{o.address}}</view>
     <view class="meta" wx:if="{{payTypeText}}">支付方式：{{payTypeText}}</view>
     <view class="meta" wx:if="{{o.remark}}">备注：{{o.remark}}</view>
-    <view class="meta">下单时间：{{o.time}}</view>
+    <view class="meta">下单时间：{{timeText}}</view>
+    <view class="meta" wx:if="{{refundTimeText}}">退款时间：{{refundTimeText}}</view>
   </view>
 
   <!-- 商品 -->
@@ -48,6 +58,7 @@
         <text class="oi-price">{{item.priceText}}</text>
       </view>
     </view>
+    <view class="oi-empty" wx:if="{{items.length === 0}}">该订单没有商品明细（旧数据或商品已被删除）</view>
   </view>
 
   <!-- 金额 -->
@@ -60,13 +71,12 @@
     <view class="row total"><text>实付</text><text class="v red">{{totalText}}</text></view>
   </view>
 
-  <view class="btn-row" wx:if="{{o.paid}}">
-    <view class="btn-ghost" bindtap="load">刷新状态</view>
-    <view class="btn-main" bindtap="again">再来一单</view>
-  </view>
-  <view class="btn-row" wx:else>
-    <view class="btn-ghost" bindtap="load">刷新状态</view>
-    <view class="btn-main" bindtap="payNow">💰 立即支付 {{totalText}}</view>
+  <view class="btn-row">
+    <view class="btn-ghost" wx:if="{{needPay}}" bindtap="cancelOrder">取消订单</view>
+    <view class="btn-ghost" wx:elif="{{canRefund}}" bindtap="refundOrder">申请退款</view>
+    <view class="btn-ghost" wx:else bindtap="load">刷新状态</view>
+    <view class="btn-main" wx:if="{{needPay}}" bindtap="payNow">立即支付 {{totalText}}</view>
+    <view class="btn-main" wx:else bindtap="again">再来一单</view>
   </view>
 </view>
 

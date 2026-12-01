@@ -5,5 +5,11 @@
 .fr-area { width: 100%; font-size: 26rpx; color: #2b2320; padding: 12rpx 0; min-height: 80rpx; }
 .fr-note { font-size: 22rpx; color: #a08d80; padding: 16rpx 0 4rpx; }
 .m-btn.dis { opacity: .6; }
+.dbg-row { display: flex; align-items: center; justify-content: space-between; padding: 20rpx 0; border-top: 1rpx solid #f3ece3; }
+.dbg-row:first-of-type { border-top: none; }
+.dbg-l { flex: 1; padding-right: 16rpx; }
+.dbg-t { font-size: 28rpx; color: #2b2320; font-weight: 600; }
+.dbg-s { font-size: 22rpx; color: #a08d80; margin-top: 6rpx; line-height: 1.5; }
+.dbg-arr { font-size: 32rpx; color: #c9b8aa; }
 .logout { text-align: center; font-size: 28rpx; color: #8a7568; padding: 26rpx 0 10rpx; }
 .empty { text-align: center; color: #a08d80; font-size: 28rpx; padding: 100rpx 0; }

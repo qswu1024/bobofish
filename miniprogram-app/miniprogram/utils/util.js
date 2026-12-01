@@ -27,6 +27,16 @@ function now() {
 function dateStr() {
   return now().slice(0, 10);
 }
+// 时间戳 → 'YYYY-MM-DD HH:mm'：订单展示统一用 createTime 重新格式化，
+// 这样即使服务端按错误时区写过 time 字符串，页面显示也是对的
+function fmtTime(ts) {
+  const t = Number(ts);
+  if (!t || isNaN(t)) return '';
+  const d = new Date(t);
+  const p = n => (n < 10 ? '0' + n : '' + n);
+  return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + ' ' +
+    p(d.getHours()) + ':' + p(d.getMinutes());
+}
 // 今日是否会员日：周一抵3元 / 周三抵5元
 function memDeal(cfg) {
   const d = new Date().getDay();
@@ -46,4 +56,4 @@ function couponCount(u) {
   return (u.couponList || []).filter(c => !c.used && (c.wd === 0 || (c.date && c.date >= today))).length;
 }
 function goCart() { wx.switchTab({ url: '/pages/menu/index' }); }
-module.exports = { moneyFloor, fmt, fmtN, now, dateStr, memDeal, dishImg, logoImg, cartCount, couponCount, goCart };
+module.exports = { moneyFloor, fmt, fmtN, now, fmtTime, dateStr, memDeal, dishImg, logoImg, cartCount, couponCount, goCart };

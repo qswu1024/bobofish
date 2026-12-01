@@ -31,6 +31,33 @@
   </view>
 
   <view class="m-btn {{saving ? 'dis' : ''}}" bindtap="save">保存全部设置</view>
+
+  <!-- 调试工具：config.DEBUG 为 false 时隐藏 -->
+  <view class="sec" wx:if="{{showDebug}}">
+    <view class="sec-t">调试工具</view>
+    <view class="dbg-row" bindtap="payCheck">
+      <view class="dbg-l">
+        <view class="dbg-t">支付自检</view>
+        <view class="dbg-s">1 分钱测试单请求微信，返回原始应答，不扣款</view>
+      </view>
+      <text class="dbg-arr">›</text>
+    </view>
+    <view class="dbg-row" bindtap="addTestDish">
+      <view class="dbg-l">
+        <view class="dbg-t">添加 0.01 元测试锅底</view>
+        <view class="dbg-s">真机走一笔小额支付，验证收款与回调</view>
+      </view>
+      <text class="dbg-arr">›</text>
+    </view>
+    <view class="dbg-row" bindtap="removeTestDish">
+      <view class="dbg-l">
+        <view class="dbg-t">移除测试商品</view>
+        <view class="dbg-s">测完记得移除，避免顾客看到测试商品</view>
+      </view>
+      <text class="dbg-arr">›</text>
+    </view>
+  </view>
+
   <view class="logout" bindtap="logout">退出商家管理</view>
 
   <include src="nav.wxml" />

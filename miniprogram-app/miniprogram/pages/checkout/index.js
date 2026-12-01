@@ -1,6 +1,7 @@
 // 确认订单页：就餐方式 / 商品清单可加减 / 会员优惠 / 积分抵扣 / 提交
 const api = require('../../utils/api');
 const util = require('../../utils/util');
+const pay = require('../../utils/pay');
 
 // 门店位置与配送范围（如实际坐标有偏差可在此微调）
 const STORE = { lat: 29.3565, lng: 105.9275, addr: '重庆市永川区中山路街道昌州大道东段789号', radius: 3000 };
@@ -84,17 +85,20 @@ Page({
       }
     });
     const selRow = rows.find(r => r.id === d.couponSel);
-    const couponOff = selRow ? selRow.off : 0;
+    // 测试单（「支付测试…」商品）：不享任何优惠，实付恒等于标价，与云函数 order.create 的 isTestOrder 保持一致
+    const isTest = cart.some(it => /^支付测试/.test(it.name || ''));
+    if (isTest) rows.splice(0, rows.length);
+    const couponOff = isTest ? 0 : (selRow ? selRow.off : 0);
     // 会员 88折 最高减5 —— 套餐为活动价，不参与会员折扣；券先抵，按非套餐剩余部分打折
     const noPackRemain = Math.max(0, Math.min(subNoPack, subtotal - couponOff));
     let memberOff = 0;
-    if (d.member && this.rules.discount > 0 && this.rules.discount < 100 && noPackRemain > 0) {
+    if (!isTest && d.member && this.rules.discount > 0 && this.rules.discount < 100 && noPackRemain > 0) {
       memberOff = Math.min(util.moneyFloor(noPackRemain * (100 - this.rules.discount) / 100), this.rules.maxOff || 5, noPackRemain);
     }
     // 积分抵扣：1元=100积分，最高抵优惠后金额的50%
     const base = Math.max(0, subtotal - couponOff - memberOff);
     const maxDeduct = util.moneyFloor(Math.min(d.points / (this.rules.pointsPerYuan || 100), base * (this.rules.maxDeductRatio || 50) / 100));
-    const deduct = d.usePoints ? maxDeduct : 0;
+    const deduct = (!isTest && d.usePoints) ? maxDeduct : 0;
     const fee = d.eatType === '外送' ? (this.store.deliveryFee || 0) : 0;
     const payTotal = util.moneyFloor(Math.max(0, subtotal - couponOff - memberOff - deduct + fee));
     // 会员券提示（当天无可用会员券时）
@@ -215,12 +219,13 @@ Page({
       wx.hideLoading();
       if (res && res.ok === false) { wx.showToast({ title: res.msg || '下单失败', icon: 'none' }); this.setData({ submitting: false }); return; }
       this.payNo = res.no;
+      this.payAmount = res.total;
       // 拉取最新余额，弹出支付面板（余额足够默认余额支付，不足默认微信支付）
       api.call('user.get').then(r => {
         const u = (r && r.user) || {};
         getApp().globalData.user = u;
-        this.initPay(u.balance || 0, d.payTotal);
-      }).catch(() => this.initPay(0, d.payTotal));
+        this.initPay(u.balance || 0, res.total);
+      }).catch(() => this.initPay(0, res.total));
     }).catch(() => { wx.hideLoading(); wx.showToast({ title: '网络异常，请重试', icon: 'none' }); this.setData({ submitting: false }); });
   },
 
@@ -252,20 +257,31 @@ Page({
     if (d.paying) return;
     const m = (d.payMethods || []).find(x => x.key === d.payMethod);
     if (!m || !m.ok) { wx.showToast({ title: '请选择可用的支付方式', icon: 'none' }); return; }
-    const balanceUse = d.payMethod === '余额' ? d.payTotal : (d.payMethod === '余额+微信' ? d.balance : 0);
+    // 余额支付扣全额；余额+微信只扣余额部分，差额走微信
+    const useBalance = d.payMethod === '余额' ? d.payTotal : (d.payMethod === '余额+微信' ? d.balance : 0);
     this.setData({ paying: true });
     wx.showLoading({ title: '支付中', mask: true });
-    api.call('order.pay', { no: this.payNo, method: d.payMethod, balanceUse }).then(res => {
+    pay.start({ bizType: 'order', no: this.payNo, useBalance }).then(res => {
       wx.hideLoading();
-      if (res && res.ok === false) { wx.showToast({ title: res.msg || '支付失败', icon: 'none' }); this.setData({ paying: false }); return; }
       if (res && res.user) getApp().globalData.user = res.user;
       getApp().globalData.cart = [];
       wx.showToast({ title: '支付成功', icon: 'success' });
       setTimeout(() => wx.redirectTo({ url: '/pages/orders/detail?no=' + this.payNo }), 600);
-    }).catch(() => { wx.hideLoading(); wx.showToast({ title: '网络异常，请重试', icon: 'none' }); this.setData({ paying: false }); });
+    }).catch(e => {
+      wx.hideLoading();
+      this.setData({ paying: false });
+      // 钱已扣但回调还没落库：让用户看订单，稍后刷新即变为已完成支付
+      if (e && e.pending) {
+        getApp().globalData.cart = [];
+        wx.showToast({ title: '支付结果确认中', icon: 'none' });
+        setTimeout(() => wx.redirectTo({ url: '/pages/orders/detail?no=' + this.payNo }), 600);
+        return;
+      }
+      pay.showError(e, '支付失败');
+    });
   },
   skipPay() {
-    // 暂不支付：去订单详情（订单保留，未支付）
+    // 暂不支付：去订单详情（订单保留 15 分钟，可在详情页继续支付）
     getApp().globalData.cart = [];
     wx.redirectTo({ url: '/pages/orders/detail?no=' + this.payNo });
   }

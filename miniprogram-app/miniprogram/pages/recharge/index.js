@@ -1,6 +1,7 @@
 // 余额充值：充值档位（充X送Y）+ 自定义金额 + 充值记录
 const api = require('../../utils/api');
 const util = require('../../utils/util');
+const pay = require('../../utils/pay');
 
 Page({
   data: { user: null, balanceText: '', rcOn: true, tiers: [], sel: 0, custom: '', logs: [], paying: false },
@@ -40,11 +41,18 @@ Page({
       success: r => {
         if (!r.confirm) return;
         this.setData({ paying: true });
-        api.call('user.recharge', { pay }).then(res => {
+        wx.showLoading({ title: '支付中', mask: true });
+        pay.start({ bizType: 'recharge', pay }).then(() => {
+          wx.hideLoading();
           this.setData({ paying: false });
-          wx.showToast({ title: res && res.gift > 0 ? '充值成功，送' + res.gift + '元' : '充值成功', icon: 'none' });
+          wx.showToast({ title: '充值成功', icon: 'success' });
           this.load();
-        }).catch(() => { this.setData({ paying: false }); wx.showToast({ title: '支付未完成', icon: 'none' }); });
+        }).catch(e => {
+          wx.hideLoading();
+          this.setData({ paying: false });
+          if (e && e.pending) { this.load(); wx.showToast({ title: '支付确认中', icon: 'none' }); return; }
+          pay.showError(e, '支付未完成');
+        });
       }
     });
   }

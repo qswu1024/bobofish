@@ -46,6 +46,7 @@ Page({
     });
   },
   go(e) { wx.navigateTo({ url: e.currentTarget.dataset.url }); },
+
   goOrders() { wx.switchTab({ url: '/pages/orders/index' }); },
   login() {
     const u = this.data.user;

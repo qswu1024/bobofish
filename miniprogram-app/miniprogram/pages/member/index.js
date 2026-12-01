@@ -1,6 +1,7 @@
 // 会员中心：权益说明 + 开通/续费（8元/月）
 const api = require('../../utils/api');
 const util = require('../../utils/util');
+const pay = require('../../utils/pay');
 
 Page({
   data: { user: null, fee: 8, discount: 88, maxOff: 5, mon: 3, wed: 5, monText: '3.00元', wedText: '5.00元', buying: false },
@@ -29,11 +30,18 @@ Page({
       success: r => {
         if (!r.confirm) return;
         this.setData({ buying: true });
-        api.call('user.buyMember').then(() => {
+        wx.showLoading({ title: '支付中', mask: true });
+        pay.start({ bizType: 'member' }).then(() => {
+          wx.hideLoading();
           this.setData({ buying: false });
           wx.showToast({ title: '开通成功', icon: 'success' });
           this.load();
-        }).catch(() => { this.setData({ buying: false }); wx.showToast({ title: '支付未完成', icon: 'none' }); });
+        }).catch(e => {
+          wx.hideLoading();
+          this.setData({ buying: false });
+          if (e && e.pending) { this.load(); wx.showToast({ title: '支付确认中', icon: 'none' }); return; }
+          pay.showError(e, '支付未完成');
+        });
       }
     });
   }

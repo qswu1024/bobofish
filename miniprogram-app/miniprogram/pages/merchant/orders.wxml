@@ -4,6 +4,11 @@
   </scroll-view>
 
   <view wx:if="{{loading}}" class="empty">加载中…</view>
+  <view wx:elif="{{err}}" class="empty">
+    <view>{{err}}</view>
+    <view class="err-tip" wx:if="{{errPerm}}">请确认云函数 api 的环境变量 superman 已填入你的 openid</view>
+    <view class="retry" bindtap="load">重新加载</view>
+  </view>
   <view wx:elif="{{shown.length === 0}}" class="empty">暂无{{tab === '全部' ? '' : '「' + tab + '」'}}订单</view>
 
   <block wx:else>
@@ -12,14 +17,16 @@
         <text class="oc-no">{{item.no}} · {{item.type}}<text wx:if="{{item.tableNo}}"> · 桌{{item.tableNo}}</text></text>
         <text class="oc-status">{{item.status}}</text>
       </view>
-      <view class="oc-pick" wx:if="{{item.pickupCode}}">取餐码 <text class="oc-pick-n">{{item.pickupCode}}</text><text class="oc-pick-un" wx:if="{{!item.paid}}">· 待支付</text></view>
       <view class="oc-body" data-no="{{item.no}}" bindtap="detail">
         <view class="oc-name">{{item.title}} <text class="oc-more" wx:if="{{item.more}}">{{item.more}}</text></view>
         <view class="oc-time">{{item.time}}</view>
       </view>
       <view class="oc-foot">
         <text class="oc-total">{{item.totalText}}</text>
-        <view class="m-btn sm" wx:if="{{item.act}}" data-no="{{item.no}}" catchtap="act">{{item.act}}</view>
+        <view class="oc-acts">
+          <view class="m-btn sm ghost" wx:if="{{item.refundable}}" data-no="{{item.no}}" catchtap="refund">退款</view>
+          <view class="m-btn sm" wx:if="{{item.act}}" data-no="{{item.no}}" catchtap="act">{{item.act}}</view>
+        </view>
       </view>
     </view>
   </block>

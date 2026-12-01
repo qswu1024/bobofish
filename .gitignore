@@ -1,0 +1,12 @@
+# 依赖
+node_modules/
+miniprogram_npm/
+
+# 工具与本地配置
+.workbuddy/
+.DS_Store
+Thumbs.db
+*.log
+
+# 微信开发者工具私有配置（含本机路径，可保留在仓库中但忽略后续变更由其自行维护）
+# project.private.config.json

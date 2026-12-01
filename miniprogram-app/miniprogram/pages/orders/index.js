@@ -1,7 +1,7 @@
 // 订单列表：tabs 全部/待接单/制作中/待取餐/已完成
 const api = require('../../utils/api');
 const util = require('../../utils/util');
-const TABS = ['全部', '待接单', '制作中', '待取餐', '已完成'];
+const TABS = ['全部', '待支付', '待接单', '制作中', '待取餐', '已完成', '已退款'];
 
 Page({
   data: { tabs: TABS, cur: '全部', orders: [], shown: [], loading: true },
@@ -14,10 +14,13 @@ Page({
         const first = o.items && o.items[0];
         const count = (o.items || []).reduce((s, i) => s + i.qty, 0);
         return {
-          no: o.no, status: o.status, time: o.time,
+          no: o.no, status: o.status,
+          // 优先用 createTime 重新格式化：老订单的 time 字符串可能因云端时区写错
+          time: util.fmtTime(o.createTime) || o.time || '',
+          refunded: o.status === '已退款',
           done: o.status === '已完成',
           title: first ? first.name + (first.spec ? '（' + first.spec + '）' : '') : '订单',
-          more: (o.paid && o.pickupCode ? '取餐码 ' + o.pickupCode + ((o.items || []).length > 1 ? ' · 等' + count + '件' : '') : ((o.items || []).length > 1 ? '等' + count + '件' : '')),
+          more: (o.pickupCode ? '取餐码 ' + o.pickupCode + ((o.items || []).length > 1 ? ' · 等' + count + '件' : '') : ((o.items || []).length > 1 ? '等' + count + '件' : '')),
           totalText: util.fmt(o.total || 0),
           payTotal: o.payTotal || o.total || 0
         };

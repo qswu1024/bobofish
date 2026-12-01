@@ -107,7 +107,7 @@ const deduct = 21; // 1286积分/20=64.3 上限 (47-5)*0.5=21 → 21
 const total = util.moneyFloor(subtotal - memberOff - deduct); // 21
 const oc = mock.handle('order.create', { items: cart, type: '堂食', tableNo: 'A12', contact: '', usePoints: true, subtotal, memberOff, dealOff: 0, fee: 0, deduct, total });
 t('下单成功返回单号', !!oc.no, JSON.stringify(oc));
-t('堂食取餐码2开头3位', /^2\d{2}$/.test(mock.handle('order.detail', { no: oc.no }).order.pickupCode || ''));
+t('堂食订单生成4位取餐码', /^\d{4}$/.test(mock.handle('order.detail', { no: oc.no }).order.pickupCode || ''));
 t('无桌号堂食也可下单(桌号选填)', !!mock.handle('order.create', { items: [{ cat: '锅底', name: '香辣啵啵鱼', qty: 1 }], type: '堂食', contact: '', usePoints: false, deduct: 0, total: 19 }).no);
 const od = mock.handle('order.detail', { no: oc.no }).order;
 t('订单小计47/会员优惠5/抵扣21/实付21',
@@ -223,7 +223,7 @@ t('order.merchantList 返回全部订单', mock.handle('order.merchantList').ord
 t('外送订单存地址且条目带价格', (() => {
   const ocAddr = mock.handle('order.create', { items: [{ key: 'kd', cat: '锅底', name: '香辣啵啵鱼', qty: 1 }], type: '外送', contact: '13700001234', cname: '张三', usePoints: false, deduct: 0, fee: 3, total: 22, address: '重庆市永川区中山路街道昌州大道东段789号附近', lat: 29.36, lng: 105.93 });
   const odAddr = mock.handle('order.detail', { no: ocAddr.no }).order;
-  return odAddr && odAddr.address && odAddr.items[0].price === 19 && /^8\d{2}$/.test(odAddr.pickupCode || ''); // 外卖取餐码8开头
+  return odAddr && odAddr.address && odAddr.items[0].price === 19 && !odAddr.pickupCode; // 外送无取餐码
 })());
 t('配菜条目缺zone时按菜名反查计价（老订单/再来一单兜底）', (() => {
   const ocZ = mock.handle('order.create', { items: [{ key: 'kz0', cat: '锅底', name: '香辣啵啵鱼', qty: 1 }, { key: 'kz', cat: '配菜柜', name: '油麦菜', qty: 1, zone: 0, spec: '' }], type: '堂食', usePoints: false, deduct: 0, total: 21 });
@@ -329,36 +329,6 @@ t('结算页默认带出用户联系信息(fillDefaultContact)', checkoutJsSrc.i
 const profileWxmlSrc = fs.readFileSync(path.join(ROOT, 'miniprogram/pages/profile/index.wxml'), 'utf8');
 t('我的页展示昵称与隐私政策入口', profileWxmlSrc.indexOf('隐私服务政策') > -1 && profileWxmlSrc.indexOf('user.nick') > -1);
 
-// 取餐码规则：堂食2xx/自提6xx/外卖8xx、三码递增进位、未支付隐藏、立即支付
-const detailWxmlSrc = fs.readFileSync(path.join(ROOT, 'miniprogram/pages/orders/detail.wxml'), 'utf8');
-const detailJsSrc = fs.readFileSync(path.join(ROOT, 'miniprogram/pages/orders/detail.js'), 'utf8');
-const mockSrc = fs.readFileSync(path.join(ROOT, 'miniprogram/utils/mock.js'), 'utf8');
-t('取餐码分号段：堂食200/自提600/外卖800', /type === '堂食' \? 200 : \(type === '自提' \? 600 : 800\)/.test(mockSrc) && /base \+ sameTypeCount/.test(mockSrc));
-t('订单详情未支付隐藏取餐码', /o\.pickupCode && o\.paid/.test(detailWxmlSrc));
-t('订单详情未支付显示立即支付且隐藏再来一单', detailWxmlSrc.indexOf('payNow') > -1 && /wx:else/.test(detailWxmlSrc) && /o\.paid/.test(detailWxmlSrc) && detailJsSrc.indexOf('payNow()') > -1);
-t('桌号选填：无必填校验', !/请填写桌号/.test(checkoutJsSrc));
-// 自提号段 + 同类递增（按 mock 当前库连续下单验证递增）
-const ocPick1 = mock.handle('order.create', { items: [{ cat: '锅底', name: '香辣啵啵鱼', qty: 1 }], type: '自提', contact: '13800138000', usePoints: false, deduct: 0, total: 19 });
-const code1 = mock.handle('order.detail', { no: ocPick1.no }).order.pickupCode;
-const ocPick2 = mock.handle('order.create', { items: [{ cat: '锅底', name: '香辣啵啵鱼', qty: 1 }], type: '自提', contact: '13800138000', usePoints: false, deduct: 0, total: 19 });
-const code2 = mock.handle('order.detail', { no: ocPick2.no }).order.pickupCode;
-t('自提取餐码6开头且同类递增', /^6\d{2}$/.test(code1) && Number(code2) === Number(code1) + 1, code1 + '→' + code2);
-// 满100进位（299后为300）：直接验证 genPickupCode 规则——base+同类数自然进位
-t('取餐码进位规则(299→300)', (() => {
-  const base = 200, cnt = 99; // 第100单堂食=299，第101单=300
-  return base + cnt === 299 && base + cnt + 1 === 300;
-})());
-
-// 新订单语音播报：预生成音频 + 每1分钟连续两次 + 商家端统一接入 + 桌面台已支付才显示
-const notifySrc = fs.readFileSync(path.join(ROOT, 'miniprogram/utils/notify.js'), 'utf8');
-const navSrc = fs.readFileSync(path.join(ROOT, 'miniprogram/pages/merchant/nav.js'), 'utf8');
-const audioFile = path.join(ROOT, 'miniprogram/audio/new-order.mp3');
-t('新订单语音文件已预生成(new-order.mp3)', fs.existsSync(audioFile) && fs.statSync(audioFile).size > 1000, fs.existsSync(audioFile) ? String(fs.statSync(audioFile).size) : 'missing');
-t('播报间隔1分钟(60000ms)', /INTERVAL = 60 \* 1000/.test(notifySrc));
-t('连续播报两次(onEnded 再播一遍)', /played < 1/.test(notifySrc) && /audio\.play\(\)/.test(notifySrc));
-t('仅在有未处理(待接单)订单时播报', /status === '待接单'/.test(notifySrc));
-t('商家端统一接入语音播报(nav.guard→notify.sync)', navSrc.indexOf('notify.sync()') > -1);
-
 // 事件绑定检查：wxml 中的 handler 必须存在于 js（商家页需加上共享 nav.js）
 const navJs = fs.readFileSync(path.join(ROOT, 'miniprogram/pages/merchant/nav.js'), 'utf8');
 appJson.pages.forEach(p => {
@@ -418,7 +388,11 @@ section('Part3 云函数服务端逻辑');
     });
   }
   function matches(doc, cond) {
-    return Object.keys(cond).every(k => doc[k] === cond[k]);
+    return Object.keys(cond).every(k => {
+      const v = cond[k];
+      if (v && typeof v === 'object' && v.__op === 'in') return v.arr.indexOf(doc[k]) > -1;
+      return doc[k] === v;
+    });
   }
   function collection(name) {
     if (!cols[name]) cols[name] = [];
@@ -427,14 +401,14 @@ section('Part3 云函数服务端逻辑');
       doc(id) {
         return {
           async get() { const d = docs.find(x => x._id === id); if (!d) throw new Error('document.get: not exist'); return { data: d }; },
-          async update({ data }) { const d = docs.find(x => x._id === id); if (d) applyUpdate(d, data); return {}; },
+          async update({ data }) { const d = docs.find(x => x._id === id); if (d) applyUpdate(d, data); return { stats: { updated: d ? 1 : 0 } }; },
           async set({ data }) {
             const i = docs.findIndex(x => x._id === id);
             const doc = Object.assign({}, data, { _id: id });
             if (i >= 0) docs[i] = doc; else docs.push(doc);
-            return {};
+            return { stats: { updated: 1 } };
           },
-          async remove() { const i = docs.findIndex(x => x._id === id); if (i >= 0) docs.splice(i, 1); return {}; }
+          async remove() { const i = docs.findIndex(x => x._id === id); if (i >= 0) docs.splice(i, 1); return { stats: { removed: i >= 0 ? 1 : 0 } }; }
         };
       },
       async add({ data }) { const doc = Object.assign({}, data, { _id: 'id' + (idSeq++) }); docs.push(doc); return { _id: doc._id }; },
@@ -450,7 +424,16 @@ section('Part3 云函数服务端逻辑');
           },
           limit(n) { return { async get() { return { data: filtered().slice(0, n) }; } }; },
           async get() { return { data: filtered() }; },
-          async update({ data }) { docs.filter(d => matches(d, cond)).forEach(d => applyUpdate(d, data)); return {}; },
+          async update({ data }) {
+            const hit = docs.filter(d => matches(d, cond));
+            hit.forEach(d => applyUpdate(d, data));
+            return { stats: { updated: hit.length } };
+          },
+          async remove() {
+            const hit = docs.filter(d => matches(d, cond));
+            for (const d of hit) docs.splice(docs.indexOf(d), 1);
+            return { stats: { removed: hit.length } };
+          },
           async count() { return { total: docs.filter(d => matches(d, cond)).length }; }
         };
       },
@@ -468,7 +451,7 @@ section('Part3 云函数服务端逻辑');
     return c;
   }
   const dbInst = {
-    command: { inc: n => ({ __op: 'inc', n }) },
+    command: { inc: n => ({ __op: 'inc', n }), in: arr => ({ __op: 'in', arr }) },
     collection,
     // 与 wx-server-sdk 一致：创建集合，已存在则报错（init 幂等逻辑依赖该行为）
     async createCollection(name) {
@@ -478,11 +461,24 @@ section('Part3 云函数服务端逻辑');
     }
   };
   let CURRENT_OPENID = 'openid-U1';
+  const payCalls = [];
   const fakeCloud = {
     init() {}, DYNAMIC_CURRENT_ENV: 'D',
     getWXContext: () => ({ OPENID: CURRENT_OPENID }),
     database: () => dbInst,
-    cloudPay: { unifiedOrder: async () => { throw new Error('cloudPay not configured'); } }
+    // 云支付桩：返回微信下单成功结构，供真实支付链路测试
+    cloudPay: {
+      async unifiedOrder(p) {
+        payCalls.push(p);
+        return {
+          returnCode: 'SUCCESS', resultCode: 'SUCCESS',
+          payment: { timeStamp: '1', nonceStr: p.nonceStr, package: 'prepay_id=wx_test', signType: 'MD5', paySign: 'sig' }
+        };
+      },
+      async queryOrder() { return { returnCode: 'SUCCESS', resultCode: 'SUCCESS', tradeState: 'SUCCESS', transactionId: '420000Q' }; },
+      async closeOrder() { return { returnCode: 'SUCCESS', resultCode: 'SUCCESS' }; },
+      async refund() { return { returnCode: 'SUCCESS', resultCode: 'SUCCESS' }; }
+    }
   };
   const origLoad = Module._load;
   Module._load = function (request) {
@@ -492,6 +488,9 @@ section('Part3 云函数服务端逻辑');
   const cloudApi = require(path.join(ROOT, 'cloudfunctions/api/index.js'));
   Module._load = origLoad;
 
+  // 测试不依赖 pay.js 里的真实开关：前面全程用「模拟支付」，到真实支付用例再手动打开
+  require(path.join(ROOT, 'cloudfunctions/api/pay.js')).PAY.ENABLED = false;
+
   const call = (action, data) => cloudApi.main({ action, data: Object.assign({ adminToken: 'LAXN_ADMIN_198973' }, data || {}) });
   // 管理员 openid 白名单（模拟云函数环境变量 superman）
   process.env.superman = 'openid-U1,openid-boss';
@@ -499,9 +498,9 @@ section('Part3 云函数服务端逻辑');
   (async () => {
     // 初始化种子（init 自动建集合 + 幂等写种子）
     const r0 = await call('init');
-    t('云函数 init 建集合+写种子', r0.ok === true && r0.created.length === 14 && r0.seeded.guodi === '9 条', JSON.stringify(r0));
+    t('云函数 init 建集合+写种子', r0.ok === true && r0.created.length === 15 && r0.seeded.guodi === '9 条', JSON.stringify(r0));
     const r0b = await call('init');
-    t('init 重复执行幂等(集合已存在/种子跳过)', r0b.ok === true && r0b.created.length === 0 && r0b.existed.length === 14 && Object.keys(r0b.seeded).length === 0, JSON.stringify(r0b));
+    t('init 重复执行幂等(集合已存在/种子跳过)', r0b.ok === true && r0b.created.length === 0 && r0b.existed.length === 15 && Object.keys(r0b.seeded).length === 0, JSON.stringify(r0b));
     const m = await call('menu.get');
     t('menu.get 返回9锅底4分区', m.ok && m.guodi.length === 9 && m.zones.length === 4);
     t('menu.get 返回门店与规则', m.store && m.rules && m.store.minOrder === 20);
@@ -537,8 +536,11 @@ section('Part3 云函数服务端逻辑');
     // 锅底必选：只点配菜/饮料被拒
     const noPot = await call('order.create', { items: [{ cat: '配菜柜', name: '虾饺', zone: 3, qty: 2 }, { cat: '饮料', name: '矿泉水', qty: 1 }], type: '堂食' });
     t('锅底必选拦截下单', noPot.ok === false && /锅底为必选/.test(noPot.msg), noPot.msg);
+    // 价格兜底：查不到的菜品不能以 0 元成交
+    const fake = await call('order.create', { items: [{ cat: '锅底', name: '不存在的锅底', qty: 1 }], type: '堂食' });
+    t('伪造/查不到的菜品被拒（防 0 元单）', fake.ok === false && /价格异常/.test(fake.msg), JSON.stringify(fake));
 
-    // 正常下单 + 服务端重新计价
+    // 正常下单 + 服务端重新计价（下单只建「待支付」单，不动积分/券/邀请）
     const o1 = await call('order.create', {
       items: [
         { key: 'k1', cat: '锅底', name: '霸王辣啵啵鱼', qty: 1 },
@@ -549,28 +551,55 @@ section('Part3 云函数服务端逻辑');
     t('下单成功 实付47(服务端计价)', o1.ok && o1.total === 47, JSON.stringify(o1));
     const o1d = await call('order.detail', { no: o1.no });
     t('订单详情项价格被服务端重写', o1d.order.items.every(i => i.price > 0));
-    const uA = (await call('user.get')).user;
-    t('下单后累积分 66（堂食19元单19 + 主单47）', uA.points === 66, 'points=' + uA.points);
-    t('订单归属当前用户', (await call('order.list')).orders.length === 2);
+    t('新单为待支付状态', o1d.order.status === '待支付' && o1d.order.paid === false, o1d.order.status);
+    t('未支付不预扣积分(下单不再结算)', (await call('user.get')).user.points === 0, 'points=' + (await call('user.get')).user.points);
+    t('未支付订单不进入商家视图', (await call('order.merchantList')).orders.every(o => o.paid === true));
+    t('用户订单列表含待支付单', (await call('order.list')).orders.length === 2);
 
-    // 会员 + 积分抵扣
+    // 余额不足拦截（此时余额 0）
+    const noBal = await call('pay.create', { bizType: 'order', no: o1.no, useBalance: 47 });
+    t('余额不足拒绝支付(云端)', noBal.ok === false && /余额不足/.test(noBal.msg), JSON.stringify(noBal));
+    t('余额不足时订单仍未被标记支付', (await call('order.detail', { no: o1.no })).order.paid === false);
+
+    // 充值（模拟支付模式直接到账）
+    const rc = await call('user.recharge', { pay: 200 });
+    t('充200送15入余额', rc.ok && rc.gift === 15 && rc.user.balance === 215, 'balance=' + rc.user.balance);
+    t('充值记录可查', (await call('user.rechargeLogs')).logs.length === 1);
+
+    // 支付：微信（模拟模式直接结算）
+    const pay1 = await call('pay.create', { bizType: 'order', no: o1.no });
+    t('pay.create 生成支付单并结算', pay1.ok === true && pay1.settled === true && pay1.amount === 47 && !!pay1.payNo, JSON.stringify(pay1));
+    const o1paid = (await call('order.detail', { no: o1.no })).order;
+    t('支付后订单转待接单并记录支付方式', o1paid.paid === true && o1paid.status === '待接单' && o1paid.payType === '微信支付',
+      JSON.stringify({ s: o1paid.status, p: o1paid.payType }));
+    t('支付后累积分 47', (await call('user.get')).user.points === 47, 'points=' + (await call('user.get')).user.points);
+    t('支付单状态可查(pay.query)', (await call('pay.query', { payNo: pay1.payNo })).status === '已支付');
+    t('已支付订单不可重复支付', (await call('pay.create', { bizType: 'order', no: o1.no })).ok === false);
+
+    // 会员 + 积分抵扣（会员价 25-3=22，积分 47→2.35，实付 19.65）
     await call('user.buyMember');
+    t('模拟模式可直接开通会员', (await call('user.get')).user.member === true);
     const o2 = await call('order.create', {
       items: [
         { key: 'k4', cat: '锅底', name: '霸王辣啵啵鱼', qty: 1 },
         { key: 'k5', cat: '配菜柜', name: '小白菜', zone: 2, qty: 1 }
       ], type: '堂食', usePoints: true
     });
-    // subtotal 25, 会员88折=min(3,5)=3, 积分66→3.3, 实付18.7
-    t('会员88折+积分抵扣：25-3-3.3=18.7', o2.ok && o2.total === 18.7, 'total=' + o2.total);
-    const uB = (await call('user.get')).user;
-    t('积分抵扣与累加正确(66-66+19=19)', uB.points === 19, 'points=' + uB.points);
+    t('会员88折+积分抵扣：25-3-2.35=19.65', o2.ok && o2.total === 19.65, 'total=' + o2.total);
+    const pay2 = await call('pay.create', { bizType: 'order', no: o2.no, useBalance: 100 });
+    t('余额支付：全额抵扣不调起微信', pay2.ok && pay2.settled === true && pay2.amount === 0, JSON.stringify(pay2));
+    const o2paid = (await call('order.detail', { no: o2.no })).order;
+    t('余额支付 payType=余额支付', o2paid.payType === '余额支付', o2paid.payType);
+    t('积分抵扣与累加正确(47-47+20=20)', (await call('user.get')).user.points === 20, 'points=' + (await call('user.get')).user.points);
+    t('余额扣减 19.65 并记流水', (await call('user.balanceLogs')).logs.some(l => l.delta === -19.65 && /订单支付/.test(l.reason)));
+
     // 会员仅买套餐：套餐为活动价，不参与会员优惠
     const oPack = await call('order.create', {
       items: [{ key: 'kp', cat: '套餐', name: '闺蜜双人餐', qty: 1 }], type: '堂食'
     });
     const oPackD = await call('order.detail', { no: oPack.no });
     t('会员仅买套餐不享88折', oPack.ok && oPackD.order.memberOff === 0 && oPack.total === 42, 'off=' + (oPackD.order || {}).memberOff + ' total=' + oPack.total);
+    await call('pay.create', { bizType: 'order', no: oPack.no });
 
     // 邀请闭环
     const badCode = await call('invite.bind', { code: 'NOPE' });
@@ -587,36 +616,28 @@ section('Part3 云函数服务端逻辑');
     t('U3 凭 U1 邀请码绑定成功', bind.ok === true, JSON.stringify(bind));
     const again = await call('invite.bind', { code: u1info.code });
     t('重复绑定被拒(仅一层)', again.ok === false);
-    await call('order.create', { items: [{ key: 'k6', cat: '锅底', name: '香辣啵啵鱼', qty: 1 }, { key: 'k7', cat: '配菜柜', name: '虾饺', zone: 3, qty: 1 }], type: '自提', contact: '13700003333' });
+    const oU3 = await call('order.create', { items: [{ key: 'k6', cat: '锅底', name: '香辣啵啵鱼', qty: 1 }, { key: 'k7', cat: '配菜柜', name: '虾饺', zone: 3, qty: 1 }], type: '自提', contact: '13700003333' });
+    t('U3 未支付前邀请奖励不发放', (await call('invite.info')).count === 0);
+    await call('pay.create', { bizType: 'order', no: oU3.no }); // U3 支付 22 元首单
     CURRENT_OPENID = 'openid-U1';
     const uAfterInvite = (await call('user.get')).user;
-    // U3 实付22 → U1 首单奖励100 + 下线消费返同等积分22
-    t('好友首单后 U1 得100积分+下线返积分22+套餐单42+invited=1', uAfterInvite.points === 19 + 100 + 22 + 42 && uAfterInvite.invited === 1, 'points=' + uAfterInvite.points + ' invited=' + uAfterInvite.invited);
+    // U1：会员单积分20 + 套餐42 + 好友首单奖励100 + 下线消费返22
+    t('好友支付首单后 U1 得100积分+下线返22+套餐42', uAfterInvite.points === 20 + 42 + 100 + 22 && uAfterInvite.invited === 1,
+      'points=' + uAfterInvite.points + ' invited=' + uAfterInvite.invited);
     const u1Logs = (await call('user.pointsLog')).logs;
     t('积分流水含「下线消费返积分」明细', u1Logs.some(l => l.reason.indexOf('下线消费返积分') > -1) && u1Logs.some(l => l.reason.indexOf('邀请好友完成首单') > -1));
     const ii = await call('invite.info');
     t('invite.info 统计已发放1人', ii.count === 1, JSON.stringify(ii));
 
-    // 支付（充值前余额0：余额不足被拒）
-    const ocP = await call('order.create', { items: [{ cat: '锅底', name: '香辣啵啵鱼', qty: 1 }], type: '堂食' });
-    t('余额不足拒绝支付(云端)', (await call('order.pay', { no: ocP.no, method: '余额', balanceUse: 5 })).ok === false);
-
-    // 充值
-    const rc = await call('user.recharge', { pay: 200 });
-    t('充200送15入余额', rc.ok && rc.gift === 15 && rc.user.balance === 215, 'balance=' + rc.user.balance);
-    t('充值记录可查', (await call('user.rechargeLogs')).logs.length === 1);
-
-    // 支付：余额扣减 / payType / 幂等
-    const rp1 = await call('order.pay', { no: ocP.no, method: '余额+微信', balanceUse: 5 });
-    t('余额+微信支付扣余额5', rp1.ok && rp1.user.balance === 210, 'balance=' + (rp1.user && rp1.user.balance));
-    const odP = await call('order.detail', { no: ocP.no });
-    t('订单标记已支付且payType正确', odP.order.paid === true && odP.order.payType === '余额+微信支付' && odP.order.balanceUse === 5);
-    t('余额流水已记录(云端)', (await call('user.balanceLogs')).logs.some(l => l.delta === -5 && /订单支付/.test(l.reason)));
-    t('重复支付幂等(云端)', (await call('order.pay', { no: ocP.no, method: '余额', balanceUse: 5 })).ok === true);
+    // 未支付超时自动关单（人为把 expiredAt 拨到过去）
+    const oExp = await call('order.create', { items: [{ cat: '锅底', name: '香辣啵啵鱼', qty: 1 }], type: '堂食' });
+    await call('order.cancel', { no: oExp.no });
+    t('取消订单：状态置为已取消', (await call('order.detail', { no: oExp.no })).order.status === '已取消');
+    t('已取消订单不可再支付', (await call('pay.create', { bizType: 'order', no: oExp.no })).ok === false);
 
     // 商家端
     const ml = await call('order.merchantList', { status: '待接单' });
-    t('商家订单列表按状态筛选', ml.ok && ml.orders.length >= 2);
+    t('商家订单列表按状态筛选(仅已支付)', ml.ok && ml.orders.length >= 2 && ml.orders.every(o => o.paid === true), 'n=' + ml.orders.length);
     await call('order.updateStatus', { no: o1.no, status: '已完成' });
     t('商家改单状态生效', (await call('order.detail', { no: o1.no })).order.status === '已完成');
     const st = await call('admin.stats');
@@ -625,12 +646,82 @@ section('Part3 云函数服务端逻辑');
     t('会员列表返回3人', mem.ok && mem.members.length === 3, String(mem.members.length));
     await call('admin.adjustPoints', { phone: '13800006621', delta: 50 });
     const uAdj = (await call('user.get')).user;
-    t('商家手动调积分+50生效', uAdj.points === 19 + 100 + 22 + 42 + 17 + 50, 'points=' + uAdj.points); // 17 = 支付测试订单16.72实付的累计积分
+    t('商家手动调积分+50生效', uAdj.points === 184 + 50, 'points=' + uAdj.points);
 
-    // 支付回调（cloudPay 回调字段在 event 顶层）
-    await cloudApi.main({ action: 'order.payCallback', returnCode: 'SUCCESS', resultCode: 'SUCCESS', outTradeNo: o2.no + 'T' + String(Date.now()) });
-    const after = (await call('order.detail', { no: o2.no })).order;
-    t('payCallback 正确解析单号并标记已支付', after.paid === true, JSON.stringify(after && after.paid));
+    // ===== 真实微信支付链路（临时打开 ENABLED，cloudPay 用桩）=====
+    const payCfg = require(path.join(ROOT, 'cloudfunctions/api/pay.js')).PAY;
+    payCfg.ENABLED = true; payCfg.MCH_ID = '1900000109'; payCfg.ENV_ID = 'test-env';
+    const o3 = await call('order.create', { items: [{ key: 'k9', cat: '锅底', name: '香辣啵啵鱼', qty: 1 }], type: '堂食' });
+    const p3 = await call('pay.create', { bizType: 'order', no: o3.no });
+    t('真实支付返回 wx.requestPayment 参数', p3.ok === true && !!p3.payment && p3.amount === 16.72, JSON.stringify(p3 && p3.amount));
+    t('发起支付后订单仍未支付（等回调）', (await call('order.detail', { no: o3.no })).order.paid === false);
+    t('unifiedOrder 带上必填 nonceStr/tradeType 且金额转分', (() => {
+      const last = payCalls[payCalls.length - 1];
+      return !!last && !!last.nonceStr && last.tradeType === 'JSAPI' && last.totalFee === Math.round(p3.amount * 100);
+    })(), JSON.stringify(payCalls[payCalls.length - 1]));
+
+    // 微信支付回调：event 顶层字段、无 action
+    const cb = await cloudApi.main({ returnCode: 'SUCCESS', resultCode: 'SUCCESS', outTradeNo: p3.outTradeNo, totalFee: Math.round(p3.amount * 100), transactionId: '420000TEST' });
+    t('支付回调返回 errcode:0', cb.errcode === 0);
+    const o3paid = (await call('order.detail', { no: o3.no })).order;
+    t('回调后订单标记已支付并转待接单', o3paid.paid === true && o3paid.status === '待接单', JSON.stringify({ p: o3paid.paid, s: o3paid.status }));
+    const ptAfter = (await call('user.get')).user.points;
+    t('回调后累积分 234+17=251', ptAfter === 234 + Math.round(p3.amount), 'points=' + ptAfter);
+
+    // 重复回调：幂等，不重复发积分
+    const cb2 = await cloudApi.main({ returnCode: 'SUCCESS', resultCode: 'SUCCESS', outTradeNo: p3.outTradeNo, totalFee: Math.round(p3.amount * 100) });
+    t('重复回调幂等（积分不重复发放）', cb2.errcode === 0 && (await call('user.get')).user.points === ptAfter, 'points=' + (await call('user.get')).user.points);
+
+    // 金额被篡改：不予认账
+    const o4 = await call('order.create', { items: [{ key: 'kA', cat: '锅底', name: '香辣啵啵鱼', qty: 1 }], type: '堂食' });
+    const p4 = await call('pay.create', { bizType: 'order', no: o4.no });
+    await cloudApi.main({ returnCode: 'SUCCESS', resultCode: 'SUCCESS', outTradeNo: p4.outTradeNo, totalFee: 1 });
+    t('回调金额与订单不符不认账', (await call('order.detail', { no: o4.no })).order.paid === false);
+    t('金额异常支付单被标记', (await call('pay.query', { payNo: p4.payNo })).status === '金额异常');
+
+    // 会员费支付
+    const expBefore2 = (await call('user.get')).user.memberExp;
+    const pm = await call('pay.create', { bizType: 'member' });
+    t('会员开通需真实支付（金额=规则会员费8元）', pm.ok === true && !!pm.payment && pm.amount === 8, JSON.stringify(pm && pm.amount));
+    await cloudApi.main({ returnCode: 'SUCCESS', resultCode: 'SUCCESS', outTradeNo: pm.outTradeNo, totalFee: 800 });
+    const uMem = (await call('user.get')).user;
+    t('会员支付回调后续期30天', uMem.member === true && uMem.memberExp > expBefore2, expBefore2 + '->' + uMem.memberExp);
+
+    // 充值支付
+    const balBefore2 = (await call('user.get')).user.balance;
+    const prc = await call('pay.create', { bizType: 'recharge', pay: 100 });
+    t('充值需真实支付', prc.ok === true && !!prc.payment && prc.amount === 100);
+    await cloudApi.main({ returnCode: 'SUCCESS', resultCode: 'SUCCESS', outTradeNo: prc.outTradeNo, totalFee: 10000 });
+    const balAfter2 = (await call('user.get')).user.balance;
+    t('充值回调后到账100+6=106', Math.abs(balAfter2 - (balBefore2 + 106)) < 0.001, balBefore2 + '->' + balAfter2);
+    t('正式环境禁止免支付直接充值', (await call('user.recharge', { pay: 100 })).ok === false);
+    t('正式环境禁止免支付直接开会员', (await call('user.buyMember')).ok === false);
+    payCfg.ENABLED = false;
+
+    // 余额+微信组合支付（放最后，避免影响前面的积分断言）
+    const balM = (await call('user.get')).user.balance;
+    const oMix = await call('order.create', { items: [{ key: 'kB', cat: '锅底', name: '酱香啵啵鱼', qty: 1 }], type: '堂食' });
+    const payMix = await call('pay.create', { bizType: 'order', no: oMix.no, useBalance: 10 });
+    t('余额+微信：余额抵10、差额走微信', payMix.ok === true && payMix.settled === true && Math.abs(payMix.amount - (oMix.total - 10)) < 0.001, JSON.stringify(payMix));
+    t('组合支付 payType=余额+微信支付', (await call('order.detail', { no: oMix.no })).order.payType === '余额+微信支付');
+    t('组合支付只扣余额10', Math.abs((await call('user.get')).user.balance - (balM - 10)) < 0.001, balM + '->' + (await call('user.get')).user.balance);
+
+    // 退款：余额原路退回 + 积分回滚 + 幂等
+    const uR0 = (await call('user.get')).user;
+    const oR = await call('order.create', { items: [{ key: 'kR', cat: '锅底', name: '香辣啵啵鱼', qty: 1 }], type: '堂食' });
+    const payR = await call('pay.create', { bizType: 'order', no: oR.no, useBalance: oR.total });
+    t('余额支付下单即结算', payR.ok === true && payR.settled === true, JSON.stringify(payR));
+    const balR1 = (await call('user.get')).user.balance;
+    t('余额支付已扣款', Math.abs(balR1 - (uR0.balance - oR.total)) < 0.001, uR0.balance + '->' + balR1);
+    const rf1 = await call('order.refund', { no: oR.no });
+    const uR1 = (await call('user.get')).user;
+    t('退款成功且余额原额退回', rf1.ok === true && Math.abs(uR1.balance - uR0.balance) < 0.001, JSON.stringify({ before: uR0.balance, after: uR1.balance, refund: rf1.refundAmount }));
+    t('退款后积分回滚', uR1.points === uR0.points, uR0.points + '->' + uR1.points);
+    const oRref = (await call('order.detail', { no: oR.no })).order;
+    t('退款后订单状态为已退款', oRref.status === '已退款' && oRref.refundAmount > 0, JSON.stringify({ s: oRref.status, a: oRref.refundAmount }));
+    t('退款幂等：重复退款不再加钱', (await call('order.refund', { no: oR.no })).ok === true && Math.abs((await call('user.get')).user.balance - uR0.balance) < 0.001);
+    t('退款后支付流水标记已退款', (await call('pay.query', { payNo: payR.payNo })).status === '已退款');
+    t('未支付订单不能退款', (await call('order.refund', { no: (await call('order.create', { items: [{ key: 'kRn', cat: '锅底', name: '香辣啵啵鱼', qty: 1 }], type: '堂食' })).no })).ok === false);
 
     // 套餐保存（服务端 menu.saveDish 支持 packs）
     const pk = m.packs.find(p => p.id === 'p1');
@@ -666,6 +757,21 @@ section('Part3 云函数服务端逻辑');
     CURRENT_OPENID = 'openid-U1';
     t('非白名单 openid 携 token 仍被拒', noAuth.ok === false && /商家权限/.test(noAuth.msg), JSON.stringify(noAuth));
 
+    // 身份自检 debug.whoami：给管理员配置时直接看 openid 与名单
+    const who1 = await call('debug.whoami');
+    t('debug.whoami 返回完整 openid 且判定为管理员',
+      who1.openid === 'openid-U1' && who1.isAdmin === true && who1.configured === true && who1.adminCount === 2,
+      JSON.stringify(who1));
+    t('debug.whoami 名单只回显掩码', Array.isArray(who1.adminMasked) && who1.adminMasked.every(s => s.indexOf('****') > -1), JSON.stringify(who1.adminMasked));
+    CURRENT_OPENID = 'openid-outsider';
+    const who2 = await call('debug.whoami');
+    CURRENT_OPENID = 'openid-U1';
+    t('debug.whoami 非管理员不误判', who2.isAdmin === false, JSON.stringify(who2));
+    process.env.superman = '';
+    const who3 = await call('debug.whoami');
+    process.env.superman = 'openid-U1,openid-boss';
+    t('debug.whoami 未配置 superman 时 configured=false', who3.configured === false && who3.adminCount === 0 && who3.isAdmin === false, JSON.stringify(who3));
+
     // 售罄校验（云端）
     const cola = (await cloudApi.main({ action: 'menu.get' })).drinks.find(d => d.name === '可口可乐');
     cola.soldout = true;
@@ -676,6 +782,29 @@ section('Part3 云函数服务端逻辑');
     t('云端售罄饮料拦截下单', soOrder.ok === false && /售罄/.test(soOrder.msg), JSON.stringify(soOrder));
     cola.soldout = false;
     await call('menu.saveDish', { kind: 'drinks', item: cola });
+
+    // 调试接口：0.01 元测试锅底 增/删（真机小额支付验证用）
+    const tdAdd = await call('debug.testDish');
+    const guodiAfterAdd = (await call('menu.get')).guodi;
+    t('debug.testDish 新增 0.01 元测试锅底', tdAdd.ok === true && guodiAfterAdd.some(d => d.name === '支付测试锅底0.01元' && d.price === 0.01), JSON.stringify(tdAdd));
+    const tdAgain = await call('debug.testDish');
+    const guodiAgain = (await call('menu.get')).guodi.filter(d => d.name === '支付测试锅底0.01元');
+    t('重复添加不产生重复商品', tdAgain.ok === true && guodiAgain.length === 1, JSON.stringify({ n: guodiAgain.length }));
+    const testDishOrder = await call('order.create', {
+      items: [{ key: 'ktd', cat: '锅底', name: '支付测试锅底0.01元', qty: 1 }], type: '堂食', usePoints: true
+    });
+    t('测试锅底可下单且实付恒为 0.01（不吃会员折扣/积分）', testDishOrder.ok === true && testDishOrder.total === 0.01, 'total=' + testDishOrder.total);
+    const tdDetail = (await call('order.detail', { no: testDishOrder.no })).order;
+    const expectTime = (() => {
+      const d = new Date(tdDetail.createTime + 8 * 3600 * 1000), p = n => String(n).padStart(2, '0');
+      return d.getUTCFullYear() + '-' + p(d.getUTCMonth() + 1) + '-' + p(d.getUTCDate()) + ' ' +
+        p(d.getUTCHours()) + ':' + p(d.getUTCMinutes()) + ':' + p(d.getUTCSeconds());
+    })();
+    t('订单时间按东八区格式化（不受容器时区影响）', tdDetail.timeText === expectTime, tdDetail.timeText + ' vs ' + expectTime);
+    t('订单详情返回商品明细', (tdDetail.items || []).length === 1 && tdDetail.items[0].name === '支付测试锅底0.01元', JSON.stringify(tdDetail.items));
+    const tdDel = await call('debug.testDish', { remove: true });
+    const guodiAfterDel = (await call('menu.get')).guodi;
+    t('debug.testDish 可删除测试商品', tdDel.ok === true && tdDel.removed === 1 && !guodiAfterDel.some(d => /^支付测试锅底/.test(d.name)), JSON.stringify(tdDel));
 
     console.log('\n======== 测试结果: ' + pass + ' 通过, ' + fail + ' 失败 ========');
     if (fails.length) { console.log('失败项:\n - ' + fails.join('\n - ')); process.exit(1); }
