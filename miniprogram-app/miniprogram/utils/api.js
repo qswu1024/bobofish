@@ -13,7 +13,23 @@ function call(action, data) {
     try { return Promise.resolve(mock.handle(action, data)); }
     catch (e) { console.error('[mock]', action, e); return Promise.reject(e); }
   }
-  return wx.cloud.callFunction({ name: 'api', data: { action, data } }).then(r => r.result);
+  // 云函数调用加超时兜底：网络卡住时 promise 永远不 settle，
+  // 页面就会一直停在「支付中 / 加载中」，这里 20 秒强制结束
+  return new Promise((resolve, reject) => {
+    let settled = false;
+    const timer = setTimeout(() => {
+      if (settled) return;
+      settled = true;
+      reject(new Error('网络超时，请稍后重试'));
+    }, 20000);
+    wx.cloud.callFunction({ name: 'api', data: { action, data } }).then(r => {
+      if (settled) return;
+      settled = true; clearTimeout(timer); resolve(r.result);
+    }).catch(e => {
+      if (settled) return;
+      settled = true; clearTimeout(timer); reject(e);
+    });
+  });
 }
 
 module.exports = { call };

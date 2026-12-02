@@ -24,21 +24,22 @@
       <view class="m-btn sm" bindtap="pAdd">＋ 新增套餐</view>
     </view>
     <view class="pk" wx:for="{{packs}}" wx:key="index">
-      <view class="pk-info">
-        <view class="pk-name">{{item.name}} <text class="pk-tag" wx:if="{{item.tag}}">{{item.tag}}</text><text class="pk-so-tag" wx:if="{{item.soldout}}">售罄</text></view>
-        <view class="pk-desc">{{item.desc}}</view>
-      </view>
-      <view class="pk-right">
+      <view class="pk-top">
+        <image class="pk-thumb" wx:if="{{item.img}}" src="{{item.img}}" mode="aspectFill" />
+        <view class="pk-info">
+          <view class="pk-name">{{item.name}} <text class="pk-tag" wx:if="{{item.tag}}">{{item.tag}}</text><text class="pk-so-tag" wx:if="{{item.soldout}}">售罄</text></view>
+          <view class="pk-desc">{{item.desc}}</view>
+        </view>
         <view class="pk-price">
           <text class="pk-orig">{{item.origText}}</text>
           <text class="pk-cur">{{item.priceText}}</text>
         </view>
-        <view class="pk-ops">
-          <view class="op-btn mv" data-i="{{index}}" data-d="-1" bindtap="pMove" wx:if="{{index > 0}}">↑ 上移</view>
-          <view class="op-btn mv" data-i="{{index}}" data-d="1" bindtap="pMove" wx:if="{{index < packs.length - 1}}">↓ 下移</view>
-          <view class="op-btn" data-i="{{index}}" bindtap="editPack">编辑</view>
-          <view class="op-btn del" data-i="{{index}}" bindtap="pDel">删除</view>
-        </view>
+      </view>
+      <view class="pk-ops">
+        <view class="op-btn mv" data-i="{{index}}" data-d="-1" bindtap="pMove" wx:if="{{index > 0}}">↑ 上移</view>
+        <view class="op-btn mv" data-i="{{index}}" data-d="1" bindtap="pMove" wx:if="{{index < packs.length - 1}}">↓ 下移</view>
+        <view class="op-btn" data-i="{{index}}" bindtap="editPack">编辑</view>
+        <view class="op-btn del" data-i="{{index}}" bindtap="pDel">删除</view>
       </view>
     </view>
   </view>
@@ -53,6 +54,17 @@
     <view class="m-form-row"><text class="fr-label">折扣价（元）</text><input class="fr-input" type="digit" value="{{psheet.price}}" data-k="price" bindinput="pF" /></view>
     <view class="m-form-row"><text class="fr-label">原价（元）</text><input class="fr-input" type="digit" value="{{psheet.orig}}" data-k="orig" bindinput="pF" /></view>
     <view class="m-form-row"><text class="fr-label">角标文字</text><input class="fr-input" value="{{psheet.tag}}" data-k="tag" bindinput="pF" placeholder="如 人气TOP1，留空不显示" /></view>
+    <view class="m-form-row col">
+      <text class="fr-label">套餐图片（可上传，也可填包内路径）</text>
+      <view class="img-row">
+        <input class="fr-input img-path" value="{{psheet.img}}" data-k="img" bindinput="pF" placeholder="如 /images/base/p2-danren.png" />
+        <view class="up-btn" bindtap="pickImg">上传</view>
+      </view>
+      <view class="img-box" wx:if="{{psheet.img}}">
+        <image class="img-pv" src="{{psheet.img}}" mode="aspectFill" />
+        <view class="img-clear" bindtap="clearImg">清空</view>
+      </view>
+    </view>
     <view class="m-form-row col"><text class="fr-label">套餐简介</text><textarea class="fr-area" value="{{psheet.desc}}" data-k="desc" bindinput="pF" maxlength="100" auto-height placeholder="如 任意锅底×2 · 4人份主食任选" /></view>
     <view class="m-form-row col">
       <text class="fr-label">详情明细（每行一条）</text>

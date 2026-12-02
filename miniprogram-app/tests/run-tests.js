@@ -152,6 +152,39 @@ const orderBefore = mock.handle('menu.get').packs.map(p => p.id || p.name);
 mock.handle('menu.sortPacks', { order: orderBefore.slice().reverse() });
 t('套餐排序生效', JSON.stringify(mock.handle('menu.get').packs.map(p => p.id || p.name)) === JSON.stringify(orderBefore.slice().reverse()));
 mock.handle('menu.saveDish', { kind: 'packs', item: { id: 'p2', name: '单人尝鲜套餐', price: 18.8 } }); // 恢复原价，不影响下游用例
+
+// 套餐图片：商家端写 img（包内路径 / 云存储 fileID / 清空），顾客端 menu.get 原样读到
+const P2_IMG = '/images/base/p2-danren.png';
+mock.handle('menu.saveDish', { kind: 'packs', item: { id: 'p2', img: P2_IMG } });
+t('套餐图片可为包内路径', mock.handle('menu.get').packs.find(p => p.id === 'p2').img === P2_IMG);
+const fid = 'cloud://bobofish.abc/packs/pk_1.jpg';
+mock.handle('menu.saveDish', { kind: 'packs', item: { id: 'p2', img: fid } });
+t('套餐图片可为云存储 fileID', mock.handle('menu.get').packs.find(p => p.id === 'p2').img === fid);
+mock.handle('menu.saveDish', { kind: 'packs', item: { id: 'p2', img: '' } });
+t('套餐图片可清空（顾客端不显示图）', mock.handle('menu.get').packs.find(p => p.id === 'p2').img === '');
+mock.handle('menu.saveDish', { kind: 'packs', item: { id: 'p2', img: P2_IMG } }); // 还原，供后续用例使用
+
+// 图片字段全覆盖：锅底 / 饮料 / 配菜柜条目 都能单独设图，且不破坏原有回退规则
+t('imgOf 无自有图时按命名规则回退(配菜分区)', util.imgOf('油麦菜', '油麦菜', 2) === '/images/2yuan/油麦菜.jpg');
+t('imgOf 有自有图时优先用自己的', util.imgOf({ name: '油麦菜', img: 'cloud://x/y.jpg' }, '油麦菜', 2) === 'cloud://x/y.jpg');
+t('imgOf 字符串条目也能回退', util.imgOf('油麦菜', '油麦菜', 2) === util.dishImg('油麦菜', 2));
+mock.handle('menu.saveDish', { kind: 'guodi', item: { id: 'g2', img: 'cloud://bobofish.abc/menu/g2.jpg' } });
+t('锅底可设置图片', mock.handle('menu.get').guodi.find(g => g.id === 'g2').img === 'cloud://bobofish.abc/menu/g2.jpg');
+mock.handle('menu.saveDish', { kind: 'guodi', item: { id: 'g2', img: '/images/base/香辣啵啵鱼.jpg' } }); // 还原
+const drink0 = mock.handle('menu.get').drinks[0];
+mock.handle('menu.saveDish', { kind: 'drinks', item: { id: drink0.id, name: drink0.name, img: 'cloud://bobofish.abc/menu/cola.jpg' } });
+t('饮料可设置图片', mock.handle('menu.get').drinks.find(d => d.id === drink0.id).img === 'cloud://bobofish.abc/menu/cola.jpg');
+mock.handle('menu.saveDish', { kind: 'drinks', item: { id: drink0.id, name: drink0.name, img: '' } }); // 还原
+const z2raw = mock.handle('menu.get').zones.find(z => z.zone === 2);
+const z2itemsOrig = z2raw.items.slice();
+const z2itemsNew = z2itemsOrig.map((it, k) => k === 0
+  ? { name: typeof it === 'string' ? it : it.name, soldout: false, img: 'cloud://bobofish.abc/menu/side.jpg' }
+  : it);
+mock.handle('menu.saveZone', { zone: { zone: 2, price: z2raw.price, items: z2itemsNew } });
+const z2itemsAfter = mock.handle('menu.get').zones.find(z => z.zone === 2).items;
+t('配菜柜单条可设图片且不改名', typeof z2itemsAfter[0] === 'object' && z2itemsAfter[0].img === 'cloud://bobofish.abc/menu/side.jpg'
+  && z2itemsAfter[0].name === (typeof z2itemsOrig[0] === 'string' ? z2itemsOrig[0] : z2itemsOrig[0].name));
+mock.handle('menu.saveZone', { zone: { zone: 2, price: z2raw.price, items: z2itemsOrig } }); // 还原
 t('商家改状态→制作中', mock.handle('order.detail', { no: oc.no }).order.status === '制作中');
 
 /* 抵用券：会员生效日发券（每月内周一3元/周三5元），先抵扣后88折 */

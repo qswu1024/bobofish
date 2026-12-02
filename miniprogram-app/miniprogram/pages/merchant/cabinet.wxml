@@ -13,11 +13,15 @@
     </view>
     <view class="chips">
       <view class="chip {{it.soldout ? 'chip-so' : ''}}" wx:for="{{item.items}}" wx:for-item="it" wx:key="name">
-        <text data-i="{{i}}" data-name="{{it.name}}" bindtap="togItem">{{it.name}}{{it.soldout ? ' · 售罄' : ''}}</text>
+        <view class="chip-thumb" data-i="{{i}}" data-name="{{it.name}}" catchtap="pickItemImg">
+          <image wx:if="{{it.img}}" src="{{it.img}}" mode="aspectFill" class="ct-img" />
+          <text wx:else class="ct-ph">图</text>
+        </view>
+        <text class="chip-n" data-i="{{i}}" data-name="{{it.name}}" bindtap="togItem">{{it.name}}{{it.soldout ? ' · 售罄' : ''}}</text>
         <text class="x" data-i="{{i}}" data-name="{{it.name}}" catchtap="delItem">×</text>
       </view>
     </view>
-    <view class="chip-tip">点菜品名切换售罄 / 恢复供应，点 × 删除</view>
+    <view class="chip-tip">点左侧小图上传/更换该菜品图片 · 点菜名切换售罄 · 点 × 删除</view>
     <view class="add-row">
       <input class="add-inp" placeholder="新增菜品名称，点添加确认" value="{{item.new}}" data-i="{{i}}" bindinput="newItem" bindconfirm="addItem" />
       <view class="m-btn sm" data-i="{{i}}" bindtap="addItem">添加</view>

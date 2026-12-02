@@ -26,31 +26,46 @@ Page({
   onCustom(e) { this.setData({ custom: e.detail.value, sel: -1 }); },
   pay() {
     if (this.data.paying) return;
-    let pay = 0;
-    if (this.data.sel >= 0) {
-      const t = this.data.tiers[this.data.sel];
-      if (!t) return;
-      pay = t.r;
+    // 注意：这里的变量不能叫 pay，否则会把顶部引入的支付模块 pay 覆盖掉（pay.start 就不是函数了）
+    const tier = this.data.sel >= 0 ? this.data.tiers[this.data.sel] : null;
+    let amount = 0;
+    let gift = 0;
+    if (tier) {
+      amount = Number(tier.r) || 0;
+      if (this.data.rcOn) gift = Number(tier.g) || 0;
     } else {
-      pay = Math.floor(Number(this.data.custom) || 0);
-      if (pay < 1) { wx.showToast({ title: '请输入有效金额', icon: 'none' }); return; }
+      amount = Math.floor(Number(this.data.custom) || 0);
     }
+    if (amount < 1) { wx.showToast({ title: '请输入有效金额', icon: 'none' }); return; }
+
     wx.showModal({
       title: '确认充值',
-      content: '本次充值 ' + pay + ' 元' + (this.data.rcOn && this.data.sel >= 0 ? '，到账 ' + (pay + this.data.tiers[this.data.sel].g) + ' 元（含赠送 ' + this.data.tiers[this.data.sel].g + ' 元）' : '') + '。确认支付？',
+      content: '本次充值 ' + amount + ' 元' + (tier && gift > 0 ? '，到账 ' + (amount + gift) + ' 元（含赠送 ' + gift + ' 元）' : '') + '。确认支付？',
       success: r => {
         if (!r.confirm) return;
+        if (this.data.paying) return;
         this.setData({ paying: true });
         wx.showLoading({ title: '支付中', mask: true });
-        pay.start({ bizType: 'recharge', pay }).then(() => {
-          wx.hideLoading();
+        // 无论成功失败都要关掉 loading / 复位状态，避免卡在「支付中」
+        const done = () => {
+          try { wx.hideLoading(); } catch (err) {}
           this.setData({ paying: false });
+        };
+        let task;
+        try {
+          task = pay.start({ bizType: 'recharge', pay: amount });
+        } catch (err) {
+          done();
+          pay.showError(err, '支付未完成');
+          return;
+        }
+        task.then(() => {
+          done();
           wx.showToast({ title: '充值成功', icon: 'success' });
           this.load();
         }).catch(e => {
-          wx.hideLoading();
-          this.setData({ paying: false });
-          if (e && e.pending) { this.load(); wx.showToast({ title: '支付确认中', icon: 'none' }); return; }
+          done();
+          if (e && e.pending) { this.load(); wx.showToast({ title: '支付确认中，请稍后刷新', icon: 'none' }); return; }
           pay.showError(e, '支付未完成');
         });
       }

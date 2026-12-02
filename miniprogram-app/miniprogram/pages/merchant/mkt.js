@@ -40,7 +40,7 @@ Page(Object.assign({}, nav, {
   pAdd() {
     this.setData({ pshow: true, psheet: {
       _id: '', id: '', name: '', tag: '', price: '', orig: '', desc: '',
-      detailText: '', pot: 1, drinks: 0, sidesText: '', saveManual: '', soldout: false
+      detailText: '', pot: 1, drinks: 0, sidesText: '', saveManual: '', soldout: false, img: ''
     } });
   },
   editPack(e) {
@@ -54,8 +54,23 @@ Page(Object.assign({}, nav, {
       pot: c.pot || 0, drinks: c.drinks || 0,
       sidesText: (c.sides || []).map(x => x[0] + ':' + x[1]).join(','),
       saveManual: (typeof p.saveManual === 'number') ? p.saveManual : '',
-      soldout: !!p.soldout
+      soldout: !!p.soldout,
+      img: p.img || ''
     } });
+  },
+  /* 上传套餐图：选图 → 传云存储 → 把 cloud:// 文件 ID 写进 img 字段
+     也可不传图，直接在输入框填包内路径（如 /images/base/p2-danren.png） */
+  pickImg() {
+    util.pickAndUpload().then(fileID => {
+      const psheet = Object.assign({}, this.data.psheet, { img: fileID });
+      this.setData({ psheet });
+      wx.showToast({ title: '图片已上传', icon: 'success' });
+    }).catch(() => {});
+  },
+  clearImg() {
+    const psheet = Object.assign({}, this.data.psheet);
+    psheet.img = '';
+    this.setData({ psheet });
   },
   pClose() { this.setData({ pshow: false }); },
   pF(e) {
@@ -111,7 +126,8 @@ Page(Object.assign({}, nav, {
       orig: Number(s.orig) || 0,
       detail: String(s.detailText || '').split('\n').map(x => x.trim()).filter(Boolean),
       calc: { pot: Number(s.pot) || 0, sides, drinks: Number(s.drinks) || 0 },
-      soldout: !!s.soldout
+      soldout: !!s.soldout,
+      img: String(s.img || '').trim() // 包内路径或云存储 cloud:// 文件 ID，留空则顾客端不显示图片
     };
     const sm = Number(s.saveManual);
     if (sm > 0) item.saveManual = Math.floor(sm * 100) / 100; // 手动省额优先，留空则系统自动计算

@@ -8,7 +8,11 @@
 .zh-inp { width: 110rpx; font-size: 28rpx; color: #e23a2e; font-weight: 700; background: #f7f1e8; border-radius: 10rpx; padding: 8rpx 14rpx; text-align: center; }
 .zh-u { font-size: 24rpx; color: #6b5b50; margin: 0 20rpx 0 8rpx; }
 .chips { display: flex; flex-wrap: wrap; gap: 14rpx; padding: 20rpx 0; }
-.chip { font-size: 24rpx; color: #2b2320; background: #f7f1e8; border-radius: 26rpx; padding: 10rpx 22rpx; }
+.chip { display: inline-flex; align-items: center; font-size: 24rpx; color: #2b2320; background: #f7f1e8; border-radius: 26rpx; padding: 6rpx 18rpx 6rpx 6rpx; }
+.chip-thumb { width: 40rpx; height: 40rpx; border-radius: 20rpx; margin-right: 10rpx; flex-shrink: 0; overflow: hidden; background: #fff; border: 1rpx dashed #c9bcae; display: flex; align-items: center; justify-content: center; }
+.ct-img { width: 40rpx; height: 40rpx; border-radius: 20rpx; display: block; }
+.ct-ph { font-size: 20rpx; color: #a08d80; }
+.chip-n { line-height: 1.4; }
 .chip .x { color: #e23a2e; font-weight: 800; margin-left: 8rpx; }
 .add-row { display: flex; align-items: center; gap: 16rpx; }
 .add-inp { flex: 1; font-size: 26rpx; background: #f7f1e8; border-radius: 12rpx; padding: 16rpx 20rpx; }

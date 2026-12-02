@@ -28,8 +28,8 @@ Page(Object.assign({}, nav, {
     this.setData({
       show: true,
       sheet: this.data.kind === 'guodi'
-        ? { name: '', price: '', sub: '', intro: '', status: 'on', soldout: false }
-        : { name: '', price: '', ico: '🥤', status: 'on', soldout: false }
+        ? { name: '', price: '', sub: '', intro: '', status: 'on', soldout: false, img: '' }
+        : { name: '', price: '', ico: '🥤', status: 'on', soldout: false, img: '' }
     });
   },
   edit(e) {
@@ -37,8 +37,19 @@ Page(Object.assign({}, nav, {
     const list = this.data.kind === 'guodi' ? this.data.guodi : this.data.drinks;
     const it = Object.assign({}, list[i]);
     if (typeof it.soldout === 'undefined') it.soldout = false;
+    if (!it.img) it.img = '';
     it._srcName = it.name; // 记录原名称：改名保存时后端按原名称匹配旧数据（旧数据无 id 的兼容）
     this.setData({ show: true, sheet: it });
+  },
+  /* 上传菜品图（锅底/饮料共用） */
+  pickImg() {
+    util.pickAndUpload().then(fileID => {
+      this.setData({ sheet: Object.assign({}, this.data.sheet, { img: fileID }) });
+      wx.showToast({ title: '图片已上传', icon: 'success' });
+    }).catch(() => {});
+  },
+  clearImg() {
+    this.setData({ sheet: Object.assign({}, this.data.sheet, { img: '' }) });
   },
   close() { this.setData({ show: false }); },
   f(e) {
@@ -68,6 +79,7 @@ Page(Object.assign({}, nav, {
     const srcName = s._srcName || ''; // 原名称（编辑时才有）：旧缓存数据无 id 时按原名称匹配
     const item = Object.assign({}, s);
     delete item._srcName; // 内部字段不入库
+    item.img = String(item.img || '').trim(); // 菜品图：云存储 fileID 或包内路径，留空则按命名规则回退
     api.call('menu.saveDish', { kind: this.data.kind, item: item, srcName: srcName }).then(r => {
       if (!r || r.ok === false) { wx.showToast({ title: (r && r.msg) || '保存失败，请重试', icon: 'none' }); return; }
       wx.showToast({ title: '已保存', icon: 'success' });

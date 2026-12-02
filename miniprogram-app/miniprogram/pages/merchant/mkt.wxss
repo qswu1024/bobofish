@@ -8,17 +8,20 @@
 .tr-l { flex: 1; font-size: 26rpx; color: #2b2320; }
 .tr-inp { flex: 1; font-size: 28rpx; color: #e23a2e; font-weight: 700; background: #f7f1e8; border-radius: 10rpx; padding: 12rpx; text-align: center; margin-right: 12rpx; }
 .sec .m-btn { margin-top: 24rpx; }
-.pk { display: flex; justify-content: space-between; align-items: center; padding: 22rpx 0; border-bottom: 1rpx solid #f3ece3; }
+/* 上行：缩略图 + 名称简介 + 价格；下行：操作按钮整行右对齐。
+   此前按钮与文字挤在同一行，4 个按钮时文字列被压到几 rpx，中文按字换行成竖排、行高爆炸 */
+.pk { display: flex; flex-direction: column; padding: 22rpx 0; border-bottom: 1rpx solid #f3ece3; }
+.pk-top { display: flex; align-items: center; }
+.pk-thumb { width: 96rpx; height: 96rpx; border-radius: 14rpx; margin-right: 16rpx; flex-shrink: 0; background: #f7f1e8; }
 .pk:last-child { border-bottom: none; }
 .pk-info { flex: 1; min-width: 0; }
 .pk-name { font-size: 28rpx; color: #2b2320; font-weight: 600; }
 .pk-tag { font-size: 20rpx; color: #fff; background: #e23a2e; border-radius: 8rpx; padding: 2rpx 10rpx; font-weight: 400; }
-.pk-desc { font-size: 22rpx; color: #a08d80; margin-top: 6rpx; max-width: 380rpx; }
-.pk-right { text-align: right; flex-shrink: 0; margin-left: 16rpx; }
-.pk-price { text-align: right; }
+.pk-desc { font-size: 22rpx; color: #a08d80; margin-top: 6rpx; }
+.pk-price { text-align: right; flex-shrink: 0; margin-left: 16rpx; }
 .pk-orig { display: block; font-size: 22rpx; color: #c9bcae; text-decoration: line-through; }
 .pk-cur { font-size: 28rpx; color: #e23a2e; font-weight: 700; }
-.pk-ops { display: flex; gap: 14rpx; justify-content: flex-end; margin-top: 10rpx; }
+.pk-ops { display: flex; gap: 14rpx; justify-content: flex-end; margin-top: 12rpx; }
 .op-btn { font-size: 24rpx; color: #e23a2e; border: 2rpx solid #e23a2e; border-radius: 24rpx; padding: 4rpx 22rpx; }
 .op-btn.del { color: #8a7568; border-color: #c9bcae; }
 .tip { font-size: 22rpx; color: #a08d80; padding: 4rpx 8rpx 20rpx; }
@@ -36,3 +39,11 @@
 
 .pk-so-tag { font-size: 20rpx; color: #fff; background: #b3a091; border-radius: 8rpx; padding: 2rpx 10rpx; font-weight: 400; }
 .op-btn.mv { color: #5b7cd6; }
+
+/* 套餐图片：路径输入 + 上传 + 预览 */
+.img-row { display: flex; align-items: center; width: 100%; gap: 14rpx; }
+.img-path { flex: 1; min-width: 0; }
+.up-btn { flex-shrink: 0; font-size: 26rpx; color: #fff; background: #e23a2e; border-radius: 24rpx; padding: 10rpx 28rpx; }
+.img-box { display: flex; align-items: center; gap: 18rpx; margin-top: 16rpx; }
+.img-pv { width: 150rpx; height: 150rpx; border-radius: 16rpx; background: #f7f1e8; }
+.img-clear { font-size: 24rpx; color: #8a7568; border: 2rpx solid #c9bcae; border-radius: 24rpx; padding: 4rpx 22rpx; }

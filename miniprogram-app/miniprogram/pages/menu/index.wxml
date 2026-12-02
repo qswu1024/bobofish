@@ -148,7 +148,10 @@
       <!-- 饮料 -->
       <block wx:if="{{!kw && curCat==='饮料'}}">
         <view class="dish-card {{item.soldout?'so':''}}" wx:for="{{drinkList}}" wx:key="name">
-          <view class="d-ph d-ph-s">{{item.ico}}</view>
+          <view class="d-ph d-ph-s">
+            <image wx:if="{{item.img}}" src="{{item.img}}" mode="aspectFill" class="d-img" />
+            <text wx:else>{{item.ico}}</text>
+          </view>
           <view class="d-info">
             <view class="d-name">{{item.name}}<text wx:if="{{item.soldout}}" class="so-tag">售罄</text></view>
             <view class="d-bottom">

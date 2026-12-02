@@ -1,5 +1,6 @@
 // 商家配菜柜管理：分区价格 + 菜品增删 + 售罄切换
 const api = require('../../utils/api');
+const util = require('../../utils/util');
 const nav = require('./nav');
 
 Page(Object.assign({}, nav, {
@@ -13,7 +14,10 @@ Page(Object.assign({}, nav, {
     api.call('menu.get').then(m => {
       getApp().globalData.menu = m;
       const zones = (m.zones || []).map(z => Object.assign({}, z, {
-        items: (z.items || []).map(it => typeof it === 'string' ? { name: it, soldout: false } : { name: it.name, soldout: !!it.soldout })
+        // 保留条目上已有的字段（img 等），只补齐 name/soldout
+        items: (z.items || []).map(it => typeof it === 'string'
+          ? { name: it, soldout: false }
+          : Object.assign({}, it, { soldout: !!it.soldout }))
       }));
       this.setData({ zones });
     });
@@ -50,6 +54,19 @@ Page(Object.assign({}, nav, {
     zones[i] = Object.assign({}, z, { items });
     this.setData({ zones });
     this.saveZone(i);
+  },
+  // 给某条配菜设置/更换图片（点条目左侧缩略图触发）
+  pickItemImg(e) {
+    const { i, name } = e.currentTarget.dataset;
+    util.pickAndUpload().then(fileID => {
+      const z = this.data.zones[i];
+      const items = (z.items || []).map(x => x.name === name ? Object.assign({}, x, { img: fileID }) : x);
+      const zones = this.data.zones.slice();
+      zones[i] = Object.assign({}, z, { items });
+      this.setData({ zones });
+      this.saveZone(i);
+      wx.showToast({ title: '图片已更新', icon: 'success' });
+    }).catch(() => {});
   },
   // 点击菜品名：切换售罄状态
   togItem(e) {

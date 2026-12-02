@@ -24,22 +24,35 @@ Page({
   buy() {
     if (this.data.buying) return;
     const u = this.data.user;
+    const renew = !!(u && u.member);
     wx.showModal({
-      title: u && u.member ? '续费会员' : '开通会员',
+      title: renew ? '续费会员' : '开通会员',
       content: '本月会员费 ' + this.data.fee + '元，权益：全单' + this.data.discount + '折（最高减' + this.data.maxOff + '元）；生效日起一个月内每周一发 ' + this.data.mon + ' 元、每周三发 ' + this.data.wed + ' 元抵用券（仅对应日期可用，限抵一份券面额内的配菜/饮料），可与88折叠加：先抵扣后打折。确认支付？',
       success: r => {
         if (!r.confirm) return;
+        if (this.data.buying) return;
         this.setData({ buying: true });
         wx.showLoading({ title: '支付中', mask: true });
-        pay.start({ bizType: 'member' }).then(() => {
-          wx.hideLoading();
+        // 无论成功失败都要关掉 loading / 复位状态，避免卡在「支付中」
+        const done = () => {
+          try { wx.hideLoading(); } catch (err) {}
           this.setData({ buying: false });
-          wx.showToast({ title: '开通成功', icon: 'success' });
+        };
+        let task;
+        try {
+          task = pay.start({ bizType: 'member' });
+        } catch (err) {
+          done();
+          pay.showError(err, '支付未完成');
+          return;
+        }
+        task.then(() => {
+          done();
+          wx.showToast({ title: renew ? '续费成功' : '开通成功', icon: 'success' });
           this.load();
         }).catch(e => {
-          wx.hideLoading();
-          this.setData({ buying: false });
-          if (e && e.pending) { this.load(); wx.showToast({ title: '支付确认中', icon: 'none' }); return; }
+          done();
+          if (e && e.pending) { this.load(); wx.showToast({ title: '支付确认中，请稍后刷新', icon: 'none' }); return; }
           pay.showError(e, '支付未完成');
         });
       }

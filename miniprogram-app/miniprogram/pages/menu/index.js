@@ -49,7 +49,7 @@ Page({
       priceText: util.fmt(z.price),
       items: (z.items || []).map(it => {
         const name = typeof it === 'string' ? it : it.name;
-        return { name, soldout: typeof it === 'object' && !!it.soldout, qty: qtyOf('s_' + name), img: util.dishImg(name, z.zone) };
+        return { name, soldout: typeof it === 'object' && !!it.soldout, qty: qtyOf('s_' + name), img: util.imgOf(it, name, z.zone) };
       })
     }));
     const drinkList = (menu.drinks || []).filter(d => d.status !== 'off').map(d => Object.assign({}, d, { qty: qtyOf('d_' + d.name), soldout: !!d.soldout }));

@@ -19,6 +19,46 @@ function dishImg(name, zone) {
   return '/images/base/' + name + '.jpg';
 }
 function logoImg() { return '/images/logo.jpeg'; }
+
+// 菜品图片取值：优先用数据里的 img（商家上传的云存储 fileID / 手填的包内路径），否则按命名规则回退到包内图
+function imgOf(item, name, zone) {
+  const custom = item && typeof item === 'object' ? item.img : '';
+  return custom || dishImg(name || (item && item.name) || '', zone);
+}
+
+/* 选图并上传云存储（商家端各处共用）：
+   成功 resolve 云文件 ID（cloud://...），用户取消或失败 reject。演示模式（无 wx.cloud）给出提示并 reject。 */
+function pickAndUpload() {
+  return new Promise((resolve, reject) => {
+    if (!wx.chooseMedia || !wx.cloud || !wx.cloud.uploadFile) {
+      wx.showToast({ title: '当前环境不支持上传，请手填图片路径', icon: 'none' });
+      reject(new Error('upload unsupported'));
+      return;
+    }
+    wx.chooseMedia({
+      count: 1, mediaType: ['image'], sizeType: ['compressed'], sourceType: ['album', 'camera'],
+      success(res) {
+        const f = (res.tempFiles && res.tempFiles[0]) || null;
+        if (!f) { reject(new Error('no file')); return; }
+        const path = f.tempFilePath;
+        const ext = (path.match(/\.[a-zA-Z0-9]+$/) || ['.jpg'])[0];
+        wx.showLoading({ title: '上传中', mask: true });
+        wx.cloud.uploadFile({
+          cloudPath: 'menu/' + Date.now() + '_' + Math.floor(Math.random() * 1000) + ext,
+          filePath: path
+        }).then(r => {
+          wx.hideLoading();
+          resolve(r.fileID);
+        }).catch(e => {
+          wx.hideLoading();
+          wx.showToast({ title: '上传失败，请重试', icon: 'none' });
+          reject(e);
+        });
+      },
+      fail(e) { reject(e); }
+    });
+  });
+}
 function now() {
   const d = new Date();
   const p = n => (n < 10 ? '0' + n : '' + n);
@@ -56,4 +96,4 @@ function couponCount(u) {
   return (u.couponList || []).filter(c => !c.used && (c.wd === 0 || (c.date && c.date >= today))).length;
 }
 function goCart() { wx.switchTab({ url: '/pages/menu/index' }); }
-module.exports = { moneyFloor, fmt, fmtN, now, fmtTime, dateStr, memDeal, dishImg, logoImg, cartCount, couponCount, goCart };
+module.exports = { moneyFloor, fmt, fmtN, now, fmtTime, dateStr, memDeal, dishImg, imgOf, pickAndUpload, logoImg, cartCount, couponCount, goCart };
