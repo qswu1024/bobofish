@@ -1,0 +1,22 @@
+.pd-wrap { position: fixed; left: 0; top: 0; right: 0; bottom: 0; z-index: 999; }
+.pd-mask { position: absolute; left: 0; top: 0; right: 0; bottom: 0; background: rgba(0,0,0,.45); }
+.pd-card {
+  position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+  width: 600rpx; background: #fff; border-radius: 24rpx; padding: 40rpx 36rpx 28rpx;
+  box-sizing: border-box; box-shadow: 0 20rpx 60rpx rgba(0,0,0,.18);
+}
+.pd-t { font-size: 32rpx; font-weight: 700; color: #2b2320; }
+.pd-d { margin-top: 12rpx; font-size: 24rpx; color: #a08d80; line-height: 1.6; }
+.pd-inp {
+  margin-top: 28rpx; height: 88rpx; background: #faf6f0; border: 2rpx solid #f0e5d8;
+  border-radius: 14rpx; padding: 0 24rpx; font-size: 30rpx; color: #2b2320; letter-spacing: 4rpx;
+}
+.pd-ph { color: #bfae9f; font-size: 28rpx; letter-spacing: 0; }
+.pd-err { margin-top: 12rpx; font-size: 24rpx; color: #e23a2e; }
+.pd-tip { margin-top: 14rpx; font-size: 20rpx; color: #b7a89a; line-height: 1.6; }
+.pd-btns { display: flex; margin-top: 32rpx; gap: 20rpx; }
+.pd-btn {
+  flex: 1; height: 84rpx; line-height: 84rpx; text-align: center; border-radius: 42rpx;
+  font-size: 30rpx; color: #6b5b50; background: #f7f1e8;
+}
+.pd-btn.ok { background: #e23a2e; color: #fff; font-weight: 700; }

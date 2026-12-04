@@ -5,6 +5,8 @@
 .field { margin-top: 70rpx; padding: 24rpx; background: #fff; border-radius: 16rpx; }
 .inp { font-size: 30rpx; text-align: center; }
 .btn { margin-top: 36rpx; background: #e23a2e; color: #fff; font-size: 32rpx; font-weight: 800; padding: 24rpx 0; border-radius: 48rpx; }
-.tip { margin-top: 24rpx; font-size: 24rpx; color: #c9bcae; }
+.tip { margin-top: 24rpx; font-size: 24rpx; color: #c9bcae; line-height: 1.9; }
+.tip-l { display: flex; align-items: center; }
+.tip-k { display: inline-block; min-width: 56rpx; margin-right: 12rpx; padding: 0 10rpx; font-size: 20rpx; color: #fff; background: #c9bcae; border-radius: 8rpx; text-align: center; }
 
 .logo-img { width: 140rpx; height: 140rpx; border-radius: 32rpx; }

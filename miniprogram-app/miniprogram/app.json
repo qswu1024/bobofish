@@ -17,9 +17,11 @@
     "pages/merchant/home",
     "pages/merchant/dishes",
     "pages/merchant/orders",
+    "pages/merchant/tables",
     "pages/merchant/cabinet",
     "pages/merchant/mkt",
     "pages/merchant/members",
+    "pages/merchant/staff",
     "pages/merchant/settings"
   ],
   "window": {

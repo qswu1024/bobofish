@@ -1,0 +1,42 @@
+<view class="page">
+  <view class="tip-top">顾客扫桌码进入后，堂食订单会自动带上桌号，商家订单页直接显示「桌 A12」</view>
+
+  <view class="sec">
+    <view class="sec-t">添加桌号</view>
+    <view class="add-row">
+      <input class="add-inp" placeholder="如 A1，或批量 A1-A12" value="{{input}}" bindinput="onInput" bindconfirm="add" />
+      <view class="m-btn sm" bindtap="add">添加</view>
+    </view>
+    <view class="hint">批量可写 A1-A12、1-20，多个用逗号隔开；桌号只用字母+数字（如 A12），小程序码不支持中文</view>
+  </view>
+
+  <view class="sec" wx:if="{{tables.length}}">
+    <view class="sec-h">
+      <text class="t">桌码（{{tables.length}} 个）</text>
+      <text class="more" bindtap="genAll">一键生成全部 ›</text>
+    </view>
+    <view class="tcard" wx:for="{{tables}}" wx:key="no">
+      <view class="tc-l">
+        <view class="tc-no">桌 {{item.no}}</view>
+        <view class="tc-s {{item.qrFileID ? 'ok' : ''}}">{{item.qrFileID ? '桌码已生成' : '尚未生成桌码'}}</view>
+      </view>
+      <view class="tc-acts">
+        <text wx:if="{{!item.qrFileID}}" class="a" data-no="{{item.no}}" bindtap="gen">生成桌码</text>
+        <text wx:if="{{item.qrFileID}}" class="a" data-no="{{item.no}}" bindtap="preview">预览</text>
+        <text wx:if="{{item.qrFileID}}" class="a" data-no="{{item.no}}" bindtap="save">保存到相册</text>
+        <text class="a del" data-no="{{item.no}}" bindtap="del">删除</text>
+      </view>
+    </view>
+    <view class="hint">保存到相册后即可打印：建议 A6 大小，桌牌上写给顾客的一句话「微信扫码点餐，桌号自动识别」</view>
+  </view>
+
+  <view wx:elif="{{loading}}" class="empty">加载中…</view>
+  <view wx:elif="{{err}}" class="empty">
+    <view>{{err}}</view>
+    <view class="err-tip" wx:if="{{errPerm}}">请确认云函数 api 的环境变量 superman 已填入你的 openid</view>
+    <view class="retry" bindtap="load">重新加载</view>
+  </view>
+  <view wx:else class="empty">还没有桌号，先在上面添加</view>
+
+  <include src="nav.wxml" />
+</view>

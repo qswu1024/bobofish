@@ -13,3 +13,5 @@
 .dbg-arr { font-size: 32rpx; color: #c9b8aa; }
 .logout { text-align: center; font-size: 28rpx; color: #8a7568; padding: 26rpx 0 10rpx; }
 .empty { text-align: center; color: #a08d80; font-size: 28rpx; padding: 100rpx 0; }
+
+.pwd-note { margin: 16rpx 8rpx 0; font-size: 22rpx; color: #b7a89a; line-height: 1.6; text-align: center; }

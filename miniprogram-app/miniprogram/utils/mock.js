@@ -1,6 +1,7 @@
 // 演示模式数据层：未接入云开发时，用本地存储模拟全部业务
+const util = require('./util');
 const SEED = {
-  store: { open: true, hours: '10:00 - 21:30', minOrder: 20, deliveryFee: 0, phone: '13882709647', addr: 'HMC华茂中心 F1', notice: '今日鲜鱼已到店！霸王辣啵啵鱼第二份锅底半价，欢迎下单～' },
+  store: { open: true, hours: '10:00 - 21:30', minOrder: 20, deliveryFee: 0, packBigFee: 2, packRiceFee: 1, phone: '13882709647', addr: 'HMC华茂中心 F1', notice: '今日鲜鱼已到店！霸王辣啵啵鱼第二份锅底半价，欢迎下单～' },
   rules: { earnPerYuan: 1, pointsPerYuan: 20, maxDeductRatio: 50, newUserCoupon: 10, inviterPoints: 100, discount: 88, maxOff: 5, fee: 8, mon: 3, wed: 5, rcOn: true, rcTiers: [{ r: 100, g: 6 }, { r: 200, g: 15 }, { r: 300, g: 25 }] },
   guodi: [
     { id: 'g1', name: '霸王辣啵啵鱼', price: 23, sub: '招牌必点 · 鲜辣入魂', intro: '霸王辣锅底料包 200g · 无骨龙利鱼片 250g', hot: true, status: 'on', img: '/images/base/霸王辣啵啵鱼.jpg' },
@@ -24,13 +25,19 @@ const SEED = {
     { id: 'd3', name: '芬达', price: 4, ico: '🍹', status: 'on' }, { id: 'd4', name: '醒目苹果味', price: 4, ico: '🍏', status: 'on' },
     { id: 'd5', name: '矿泉水', price: 3, ico: '💧', status: 'on' }
   ],
+  // 主食 / 打包盒：锅底自带 2 人份主食，这里卖「额外加购」的米饭和打包盒
+  extras: [
+    { id: 'x1', cat: '主食', name: '米饭', price: 2, unit: '份', ico: '🍚', status: 'on', soldout: false, sort: 1 },
+    { id: 'x2', cat: '打包盒', name: '啵啵鱼大号打包盒', price: 2, unit: '个', ico: '📦', status: 'on', soldout: false, sort: 2 },
+    { id: 'x3', cat: '打包盒', name: '打包盒', price: 1, unit: '个', ico: '🥡', status: 'on', soldout: false, sort: 3 }
+  ],
   packs: [
     { id: 'p1', name: '第二份锅底半价 · 双锅盛宴', tag: '', desc: '任意锅底×2 · 4人份主食任选', img: '/images/base/p1-shuangguo.png', price: 39.9, orig: 54, calc: { pot: 2, sides: [], drinks: 0 }, detail: ['任意锅底 ×2（第二份锅底半价）', '4人份主食任选（米饭/馒头自由组合）', '砂锅现做'] },
     { id: 'p2', name: '单人尝鲜套餐', tag: '', desc: '香辣锅底 · 2元素菜×2 · 主食1人份', img: '/images/base/p2-danren.png', price: 18.8, orig: 23, calc: { pot: 1, potFixed: true, sides: [[2, 2]], drinks: 0 }, detail: ['香辣啵啵鱼锅底', '2 元区素菜 ×2', '主食 1 人份任选（米饭/馒头）'] },
-    { id: 'p3', name: '家庭欢享4人餐', tag: '立省14元', desc: '任意锅底×2 · 10元区配菜×3 · 饮料×4', img: '/images/base/all.jpg', price: 86, orig: 96, calc: { pot: 2, sides: [[10, 3]], drinks: 4 }, detail: ['任意锅底 ×2（各含2人主食）', '10元区配菜 ×3（肥牛卷/虾滑等任选）', '饮料 ×4'] },
-    { id: 'p4', name: '闺蜜双人餐', tag: '人气TOP1', desc: '任意锅底×1 · 4元区配菜×4 · 饮料×2', img: '/images/base/all.jpg', price: 42, orig: 47, calc: { pot: 1, sides: [[4, 4]], drinks: 2 }, detail: ['任意锅底 ×1（含2人主食）', '4元区配菜 ×4（虾饺/藕片/山药等任选）', '饮料 ×2'] },
-    { id: 'p5', name: '兄弟聚会4人餐', tag: '聚会首选', desc: '任意锅底×2 · 10元区×4 · 4元区×4 · 饮料×4', img: '/images/base/all.jpg', price: 99, orig: 120, calc: { pot: 2, sides: [[10, 4], [4, 4]], drinks: 4 }, detail: ['任意锅底 ×2（各含2人主食）', '10元区配菜 ×4（肥牛卷/毛肚等任选）', '4元区配菜 ×4', '饮料 ×4'] },
-    { id: 'p6', name: '全家福3人餐', tag: '老少皆宜', desc: '任意锅底×1 · 3元区×4 · 4元区×4 · 饮料×3', img: '/images/base/all.jpg', price: 55, orig: 63, calc: { pot: 1, sides: [[3, 4], [4, 4]], drinks: 3 }, detail: ['任意锅底 ×1（含2人主食）', '3元区配菜 ×4', '4元区配菜 ×4', '饮料 ×3'] }
+    { id: 'p3', name: '家庭欢享4人餐', tag: '立省14元', desc: '任意锅底×2 · 10元区配菜×3 · 饮料×4', img: '/images/base/all.jpg', price: 86, orig: 100, calc: { pot: 2, sides: [[10, 3]], drinks: 4 }, detail: ['任意锅底 ×2（各含2人主食）', '10元区配菜 ×3（肥牛卷/虾滑等任选）', '饮料 ×4'] },
+    { id: 'p4', name: '闺蜜双人餐', tag: '人气TOP1', desc: '任意锅底×1 · 4元区配菜×4 · 饮料×2', img: '/images/base/all.jpg', price: 42, orig: 51, calc: { pot: 1, sides: [[4, 4]], drinks: 2 }, detail: ['任意锅底 ×1（含2人主食）', '4元区配菜 ×4（虾饺/藕片/山药等任选）', '饮料 ×2'] },
+    { id: 'p5', name: '兄弟聚会4人餐', tag: '聚会首选', desc: '任意锅底×2 · 10元区×4 · 4元区×4 · 饮料×4', img: '/images/base/all.jpg', price: 99, orig: 126, calc: { pot: 2, sides: [[10, 4], [4, 4]], drinks: 4 }, detail: ['任意锅底 ×2（各含2人主食）', '10元区配菜 ×4（肥牛卷/毛肚等任选）', '4元区配菜 ×4', '饮料 ×4'] },
+    { id: 'p6', name: '全家福3人餐', tag: '老少皆宜', desc: '任意锅底×1 · 3元区×4 · 4元区×4 · 饮料×3', img: '/images/base/all.jpg', price: 55, orig: 67, calc: { pot: 1, sides: [[3, 4], [4, 4]], drinks: 3 }, detail: ['任意锅底 ×1（含2人主食）', '3元区配菜 ×4', '4元区配菜 ×4', '饮料 ×3'] }
   ],
   banners: [
     { img: '/images/base/霸王辣啵啵鱼.jpg', cap: '招牌 · 霸王辣啵啵鱼', sub: '鲜辣入魂 · 含2人主食 23.00元/锅' },
@@ -41,11 +48,13 @@ const SEED = {
     { title: '门店最新公告', time: '今日', content: '今日鲜鱼已到店！霸王辣啵啵鱼第二份锅底半价，欢迎下单～' },
     { title: '每周会员抵用券 · 周一/周三', time: '长期有效', content: '会员生效日起一个月内，每周一发一张 3.00元、每周三发一张 5.00元 抵用券，仅对应日期可用，限抵一份券面额内的配菜或饮料（无符合条件则不可用）；可与88折叠加：先抵扣，后享88折。' },
     { title: '充值优惠进行中', time: '长期有效', content: '充 100 送 6、充 200 送 15、充 300 送 25，充值金额即时到账、长期有效。' },
-    { title: '邀请好友 · 双方有礼', time: '长期有效', content: '好友通过您的专属邀请码完成首单：好友得 10.00元新人券，您得 100 积分。同一手机号/设备仅可被邀请一次。' }
+    { title: '邀请好友 · 双方有礼', time: '长期有效', content: '好友通过您的专属邀请码完成首单：好友得 10.00元新人券 ×3（堂食/自取/外送各一张，领取后1个月内有效），您得 100 积分。同一手机号/设备仅可被邀请一次。' }
   ]
 };
 
-const KEY = 'laxn_mock_db_v7'; // v7：演示用户会员到期日改动态生成，强制重建旧缓存
+// 金额取整：与云端 / util.moneyFloor 同口径（先四舍五入到分，去掉浮点噪声后再向下取到分）
+const mf = v => Math.floor(Math.round(v * 1000) / 10) / 100;
+const KEY = 'laxn_mock_db_v8'; // v8：门店新增打包盒单价（大盒/米饭盒），强制重建旧缓存
 // 配菜条目查所属分区：优先 zone 字段，其次从规格「X元区/份」解析，最后按菜名全库反查（兼容老订单 zone=0）
 function findZone(d, it) {
   const matchName = v => (typeof v === 'string' ? v : v.name) === it.name;
@@ -68,8 +77,68 @@ function buildCoupons(rules, from, until) {
   }
   return list;
 }
-// 新人体验券：新注册用户一张，下单立抵 5 元（可与套餐同用，不抵套餐费用），不限日期
-const NEWBIE_COUPON = { id: 'newbie', amt: 5, wd: 0, date: '', used: false };
+// 新人券：堂食 / 自提 / 外送 各一张（每张抵一单），套餐不参与优惠（只抵非套餐商品），每单限用一张
+// 面额取商家后台「新人券（元）」：0 = 停止发放；未配置按 10 元；上限 100 元，与云端 newbieAmt 同口径
+const NEWBIE_COUPON_DEFAULT = 10;
+const NEWBIE_COUPON_MAX = 100;
+const NEWBIE_SCOPES = ['堂食', '自提', '外送'];
+const NEWBIE_IDS = { 堂食: 'nb_dine', 自提: 'nb_pick', 外送: 'nb_deliver' };
+function newbieAmt(rules) {
+  const v = Number(rules && rules.newUserCoupon);
+  if (!isFinite(v) || v < 0) return NEWBIE_COUPON_DEFAULT;
+  return Math.min(Math.floor(v * 100) / 100, NEWBIE_COUPON_MAX);
+}
+// 有效期「领取后一个月内」：加一个自然月（1/31 → 2/28）
+function monthLaterStr(base) {
+  const d = base instanceof Date ? new Date(base.getTime()) : new Date(base || Date.now());
+  const y = d.getFullYear(), n = d.getMonth(), day = d.getDate();
+  const tm = (n + 1) % 12, ty = y + (n + 1 > 11 ? 1 : 0);
+  const lastDay = new Date(ty, tm + 1, 0).getDate();
+  const p = x => (x < 10 ? '0' + x : '' + x);
+  return ty + '-' + p(tm + 1) + '-' + p(Math.min(day, lastDay));
+}
+function newbieCoupons(rules, base) {
+  const amt = newbieAmt(rules);
+  if (!amt) return [];
+  const exp = monthLaterStr(base);
+  return NEWBIE_SCOPES.map(s => ({ id: NEWBIE_IDS[s], amt: amt, wd: 0, date: '', exp: exp, scope: s, used: false }));
+}
+// 发放/迁移：每人只发一次（用掉或过期都不再补发）；老数据那张通用 newbie 券换成三张分场景券
+function ensureNewbie(u, rules) {
+  if (!u) return false;
+  const list = u.couponList = u.couponList || [];
+  const legacy = list.find(c => c.id === 'newbie');
+  if (legacy) {
+    list.splice(list.indexOf(legacy), 1);
+    const amt = newbieAmt(rules) || Number(legacy.amt) || 0; // 面额以后台当前配置为准，停发时保留原面额
+    if (!legacy.used && amt > 0) newbieCoupons({ newUserCoupon: amt }).forEach(c => list.push(c));
+    u.nbIssued = true;
+    return true;
+  }
+  if (u.nbIssued) return false;
+  const fresh = newbieCoupons(rules);
+  if (!fresh.length) return false;
+  fresh.forEach(c => { if (!list.some(x => x.id === c.id)) list.push(c); });
+  u.nbIssued = true;
+  return true;
+}
+// 未使用的新人券面额跟随后台最新配置（后台改成 10 元，老用户手里的券也跟着变）
+function syncNewbie(u, rules) {
+  const amt = newbieAmt(rules);
+  if (!amt || !u) return false;
+  let changed = false;
+  (u.couponList || []).forEach(c => {
+    if (c.used || !(c.id === 'newbie' || /^nb_/.test(c.id))) return;
+    if (c.amt !== amt) { c.amt = amt; changed = true; }
+  });
+  return changed;
+}
+// 会员是否在有效期内（member 标记不会自动过期，以 memberExp 为准），与云端 memberValid 同口径
+function memberValid(u) {
+  if (!u || !u.member) return false;
+  if (!u.memberExp) return true;
+  return u.memberExp >= todayStr();
+}
 // 会员券持续补发：会员有效期内，每个生效周期覆盖未来一个月（至多到会员到期日）的周一/周三券，保留已用标记
 function ensureCoupons(rules, u) {
   if (!u.member || !u.memberExp) return false;
@@ -104,9 +173,64 @@ function db() {
 }
 function save(d) { wx.setStorageSync(KEY, d); }
 
+// 设置密码：店长在营销 / 会员 / 退单退款 保存前要输的密码（云端 = 环境变量 managePwd）
+// 演示模式写死 888888，校验通过后发 5 分钟短期凭证，后续同类操作免重复输入
+const MOCK_MANAGE_PWD = '888888';
+const MOCK_PWD_TTL = 5 * 60 * 1000;
+function checkPwd(data) {
+  const raw = String((data && data.pwdToken) || '');
+  if (raw) {
+    const i = raw.indexOf('.');
+    const exp = Number(raw.slice(0, i));
+    if (exp > Date.now() && raw.slice(i + 1) === 'demo-sig') return null;
+  }
+  if (String((data && data.managePwd) || '') === MOCK_MANAGE_PWD) return null;
+  return { ok: false, msg: '设置密码错误或已过期，请重新输入', pwdRequired: true };
+}
+
+// 商家角色：演示模式按登录页选的账号（店长/店员）；没有 wx 环境（Node 测试）按店长
+// 与云端同口径：店长全开，店员只有订单 / 菜品 / 配菜柜
+const OWNER_ONLY_ACTIONS = [
+  'settings.save', 'menu.sortPacks', 'table.save', 'table.remove', 'table.qrcode',
+  'admin.members', 'admin.stats', 'admin.adjustPoints', 'pay.debug', 'debug.testDish',
+  'staff.list', 'staff.save', 'staff.toggle', 'staff.remove', 'menu.seedExtras'
+];
+function demoRole() {
+  try {
+    const r = wx.getStorageSync('merchantRole');
+    return r === 'staff' ? 'staff' : 'owner';
+  } catch (e) { return 'owner'; }
+}
+function denyByRole(action, data) {
+  if (demoRole() !== 'staff') return null;
+  if (OWNER_ONLY_ACTIONS.indexOf(action) > -1) return { ok: false, msg: '仅店长可操作（当前为店员）' };
+  // 活动套餐 / 首页 banner 属营销，店员只能维护锅底与饮料
+  if ((action === 'menu.saveDish' || action === 'menu.deleteDish')
+    && ['guodi', 'drinks', 'extras'].indexOf(data && data.kind) < 0) {
+    return { ok: false, msg: '仅店长可操作（当前为店员）' };
+  }
+  if (action === 'order.refund') return { ok: false, msg: '仅店长可操作（当前为店员）' };
+  return null;
+}
+
 function handle(action, data) {
   const d = db();
   if (!d.addresses) d.addresses = []; // 兼容旧本地库（地址簿功能上线前创建）
+  if (!Array.isArray(d.extras)) d.extras = JSON.parse(JSON.stringify(SEED.extras)); // 主食/打包盒（旧库无此表）
+  const denied = denyByRole(action, data);
+  if (denied) return denied;
+  // 营销 / 会员 / 退单退款：保存前必须过设置密码（与云端同口径）
+  const needPwd = (action === 'menu.sortPacks' || action === 'admin.adjustPoints')
+    || ((action === 'menu.saveDish' || action === 'menu.deleteDish') && ['packs', 'banners'].indexOf(data && data.kind) > -1)
+    || (action === 'settings.save' && data && data.rules && Object.keys(data.rules).length > 0)
+    || (action === 'order.refund' && data && data.byShop)
+    // 店员管理：加人 / 删除 / 重新开通都要过设置密码（停用是收回权限，直接生效）
+    || action === 'staff.save' || action === 'staff.remove'
+    || (action === 'staff.toggle' && data && data.enable !== false);
+  if (needPwd) {
+    const bad = checkPwd(data);
+    if (bad) return bad;
+  }
   switch (action) {
     case 'menu.get': {
       // 自愈：旧缓存数据中锅底/饮料缺 id 时自动补齐并落库（菜品管理按 id 定位更新，缺 id 会被误判为新增）
@@ -115,13 +239,27 @@ function handle(action, data) {
         if (!x.id && !x._id) { x.id = k[0] + Date.now().toString(36) + '_' + idx; healed = true; }
       }));
       if (healed) save(d);
-      return { store: d.store, rules: d.rules, guodi: d.guodi, zones: d.zones, drinks: d.drinks, packs: d.packs, banners: d.banners, notices: d.notices, sideStatus: {} };
+      return { store: d.store, rules: d.rules, guodi: d.guodi, zones: d.zones, drinks: d.drinks, packs: d.packs, banners: d.banners, notices: d.notices, extras: d.extras || [], sideStatus: {} };
+    }
+    case 'menu.seedExtras': {
+      // 一键补种主食/打包盒（与云端同口径：按 名称+分类 判重，幂等）
+      const rows = JSON.parse(JSON.stringify(SEED.extras || []));
+      if (!Array.isArray(d.extras)) d.extras = [];
+      let added = 0, existed = 0;
+      rows.forEach(raw => {
+        const dup = d.extras.find(x => x.name === raw.name && (x.cat || '') === (raw.cat || ''));
+        if (dup) { existed++; return; }
+        d.extras.push(raw); added++;
+      });
+      if (added) save(d);
+      return { ok: true, added, existed, total: rows.length, msg: '已写入 ' + added + ' 项' + (existed ? '，跳过已存在 ' + existed + ' 项' : '') };
     }
     case 'user.get':
       if (d.user.logged) {
         let ch = false;
-        // 新人体验券：每位注册用户一张（一次性补发，兼容存量用户）
-        if (!(d.user.couponList || []).some(c => c.id === 'newbie')) { (d.user.couponList = d.user.couponList || []).push(Object.assign({}, NEWBIE_COUPON)); ch = true; }
+        // 新人三张券（堂食/自取/外送各一张）补发，兼容存量用户
+        if (ensureNewbie(d.user, d.rules)) ch = true;
+        if (syncNewbie(d.user, d.rules)) ch = true;
         // 会员券：有效期内按生效周期持续补发
         if (ensureCoupons(d.rules, d.user)) ch = true;
         if (ch) save(d);
@@ -134,9 +272,17 @@ function handle(action, data) {
       save(d);
       return { user: d.user, isAdmin: true };
     }
-    case 'merchant.check':
-      // 演示模式：始终视为管理员（云端模式由云函数按 superman openid 白名单验证）
-      return { ok: true, isAdmin: true, configured: true };
+    case 'merchant.check': {
+      // 演示模式：角色来自登录页选的账号（云端由云函数按 superman / staff 名单验证）
+      const r = demoRole();
+      return { ok: true, isAdmin: true, role: r, roleName: r === 'staff' ? '店员' : '店长', configured: true, pwdConfigured: true };
+    }
+    case 'merchant.verifyPwd': {
+      if (demoRole() !== 'owner') return { ok: false, msg: '仅店长可操作（当前为店员）' };
+      if (String((data && data.pwd) || '') !== MOCK_MANAGE_PWD) return { ok: false, msg: '设置密码错误' };
+      const exp = Date.now() + MOCK_PWD_TTL;
+      return { ok: true, token: exp + '.demo-sig', exp, ttl: MOCK_PWD_TTL };
+    }
     case 'user.bindPhone': {
       // 首次授权绑定：手机号 + 昵称写入用户
       d.user.logged = true;
@@ -175,11 +321,13 @@ function handle(action, data) {
     case 'user.pointsLog':
       return { logs: d.pointlogs };
     case 'order.create': {
-      // 售罄校验：锅底/饮料/套餐/配菜任一售罄则拒绝下单
+      // 售罄校验：锅底/饮料/套餐/配菜/主食/打包盒 任一售罄则拒绝下单
+      const extraOf = it => (d.extras || []).find(x => x.name === it.name && (x.cat || '') === (it.cat || ''));
       const sold = (data.items || []).find(it => {
         if (it.cat === '锅底') { const g = d.guodi.find(x => x.name === it.name); return g && g.soldout ? g : null; }
         if (it.cat === '饮料') { const dk = d.drinks.find(x => x.name === it.name); return dk && dk.soldout ? dk : null; }
         if (it.cat === '套餐') { const pk = d.packs.find(x => x.name === it.name); return pk && pk.soldout ? pk : null; }
+        if (it.cat === '主食' || it.cat === '打包盒') { const ex = extraOf(it); return ex && ex.soldout ? ex : null; }
         if (it.cat === '配菜柜') {
           const z = findZone(d, it);
           if (!z) return null;
@@ -199,27 +347,40 @@ function handle(action, data) {
         if (it.cat === '配菜柜') { const z = findZone(d, it); return z ? z.price : 0; }
         if (it.cat === '饮料') { const dk = d.drinks.find(x => x.name === it.name); return dk ? dk.price : 0; }
         if (it.cat === '套餐') { const pk = d.packs.find(x => x.name === it.name); return pk ? pk.price : 0; }
+        if (it.cat === '主食' || it.cat === '打包盒') { const ex = extraOf(it); return ex ? ex.price : 0; }
         return 0;
       };
       const items = (data.items || []).map(it => Object.assign({}, it, { price: priceOf(it) }));
-      const subtotal = Math.floor(items.reduce((s, i) => s + i.price * i.qty, 0) * 100) / 100;
-      // 抵用券：会员券（周一/周三）限价抵一份 ≤券面额 配菜/饮料；新人券立抵5元但不抵套餐费用；先抵扣，再按非套餐剩余部分享88折
+      const subtotal = mf(items.reduce((s, i) => s + i.price * i.qty, 0));
+      // 打包盒：每口锅 1 个大盒、每份米饭 1 个米饭盒，自提/外送收，堂食不收（与云端同口径）
+      const packBox = data.type === '堂食'
+        ? { pot: 0, rice: 0 }
+        : util.packBoxesOf(items, d.packs || []);
+      const packFee = util.packFeeOf(d.store, data.type, items, d.packs || []);
+      // 抵用券：会员券（周一/周三）限价抵一份 ≤券面额 配菜/饮料；新人券立抵面额但不抵套餐
+      // 规则：套餐不参与任何优惠 —— 券只作用于非套餐商品，整单都是套餐时券不可用；一次只能用一张
+      if (Array.isArray(data.couponIds) && data.couponIds.filter(Boolean).length > 1) {
+        return { ok: false, msg: '一次只能使用一张优惠券' };
+      }
       let couponOff = 0, couponName = '';
       let memberOff = (typeof data.memberOff === 'number') ? data.memberOff : 0;
       let total = (typeof data.total === 'number') ? data.total : 0;
       if (data.couponId && d.user.logged) {
         const c = (d.user.couponList || []).find(x => x.id === data.couponId);
         if (!c || c.used) return { ok: false, msg: '抵用券不可用' };
-        const mf = v => Math.floor(Math.round(v * 1000) / 10) / 100; // 与云端/util moneyFloor 同口径
         const packSub = mf(items.filter(it => it.cat === '套餐').reduce((s, i) => s + i.price * i.qty, 0));
         const subNoPack = mf(subtotal - packSub);
+        if (packSub > 0 && subNoPack <= 0) return { ok: false, msg: '套餐不参与优惠，本单仅含套餐，优惠券不可用' };
         if (c.wd === 0) {
-          // 新人体验券：立抵5元，仅抵非套餐部分
-          if (subNoPack <= 0) return { ok: false, msg: '新人体验券不可抵扣套餐费用' };
+          // 新人券分场景：堂食/自取/外送各一张，只在对应就餐方式可用；领取后一个月内有效
+          if (c.scope && c.scope !== data.type) return { ok: false, msg: '该券仅限' + c.scope + '订单使用' };
+          if (c.exp && c.exp < todayStr()) return { ok: false, msg: '该新人券已过期（有效期至 ' + c.exp + '）' };
+          if (subNoPack <= 0) return { ok: false, msg: '套餐不参与优惠，优惠券不可用' };
           couponOff = Math.min(c.amt, subNoPack);
-          couponName = '新人体验券';
+          couponName = '新人' + (c.scope === '外送' ? '外卖' : (c.scope || '')) + '券';
         } else {
           if (c.date !== todayStr()) return { ok: false, msg: '抵用券不可用（仅对应周一/周三当天可用）' };
+          if (!memberValid(d.user)) return { ok: false, msg: '会员已到期，会员抵用券不可用' };
           const q = items.filter(it => (it.cat === '配菜柜' || it.cat === '饮料') && it.price <= c.amt);
           if (!q.length) return { ok: false, msg: '订单中没有 ' + c.amt + ' 元及以内的配菜/饮料，抵用券不可用' };
           const best = q.reduce((b, it) => (it.price > b.price ? it : b), q[0]);
@@ -227,17 +388,21 @@ function handle(action, data) {
           couponName = (c.wd === 1 ? '周一' : '周三') + c.amt + '元券（' + best.name + '）';
         }
         c.used = true;
-        const noPackRemain = Math.max(0, Math.min(subNoPack, mf(subtotal - couponOff)));
-        if (d.user.member && d.rules.discount > 0 && d.rules.discount < 100 && noPackRemain > 0) {
-          memberOff = Math.min(mf(noPackRemain * (100 - d.rules.discount) / 100), d.rules.maxOff || 5, noPackRemain);
+        // 券后余额 = 非套餐小计 − 券抵扣（与云端同口径：套餐不参与券与折）
+        const noPackRemain = Math.max(0, mf(subNoPack - couponOff));
+        if (memberValid(d.user) && d.rules.discount > 0 && d.rules.discount < 100 && noPackRemain > 0) {
+          const cap = (typeof d.rules.maxOff === 'number') ? d.rules.maxOff : 5;
+          memberOff = Math.min(mf(noPackRemain * (100 - d.rules.discount) / 100), cap, noPackRemain);
         } else memberOff = 0;
         const fee = data.type === '外送' ? (d.store.deliveryFee || 0) : (typeof data.fee === 'number' ? data.fee : 0);
-        total = mf(Math.max(0, subtotal - couponOff - memberOff - (data.deduct || 0) + fee));
+        total = mf(Math.max(0, subtotal - couponOff - memberOff - (data.deduct || 0) + fee + packFee));
       }
       const no = 'A0' + (36 + d.orders.length + 1);
       // 取餐码：堂食/自提生成4位数字码，便于商家叫号取餐（外送无）
       const pickupCode = data.type === '外送' ? '' : String(1000 + Math.floor(Math.random() * 9000));
-      d.orders.unshift(Object.assign({}, data, { items, subtotal, couponOff, couponName, memberOff, total, no, pickupCode, status: '待支付', time: '刚刚', paid: false, payType: '', balanceUse: 0 }));
+      // 桌号只对堂食有意义，与云端 order.create 口径一致
+      const tableNo = data.type === '堂食' ? String(data.tableNo || '') : '';
+      d.orders.unshift(Object.assign({}, data, { tableNo, items, subtotal, couponOff, couponName, memberOff, packFee, packPot: packBox.pot, packRice: packBox.rice, total, no, pickupCode, status: '待支付', time: '刚刚', paid: false, payType: '', balanceUse: 0 }));
       // 外送订单自动保存地址簿（地址+联系人+电话完全相同则不重复，仅置顶）
       if (data.type === '外送' && data.address) {
         const ex = (d.addresses || []).find(a => a.address === data.address && a.cname === (data.cname || '') && a.contact === (data.contact || ''));
@@ -250,7 +415,7 @@ function handle(action, data) {
         if (data.deduct > 0) d.pointlogs.unshift({ delta: -Math.round(data.deduct * d.rules.pointsPerYuan), reason: '积分抵扣 · 订单' + no, time: '刚刚' });
       }
       save(d);
-      return { ok: true, no, total };
+      return { ok: true, no, total, tableNo, pickupCode };
     }
     case 'pay.create': {
       // 演示模式：不产生真实扣款，直接视为支付成功（与云端 PAY.ENABLED=false 行为一致）
@@ -344,6 +509,9 @@ function handle(action, data) {
     case 'order.list':
     case 'order.merchantList':
       return { orders: d.orders };
+    case 'order.pending':
+      // 未处理订单提醒：与云端同口径（仅已支付的「待接单」）
+      return { ok: true, pending: (d.orders || []).filter(o => o.status === '待接单' && o.paid !== false).length };
     case 'order.detail': {
       const o = d.orders.find(x => x.no === data.no);
       return { order: o };
@@ -362,6 +530,69 @@ function handle(action, data) {
       save(d);
       return { ok: true };
     }
+    /* 桌码：演示模式没有云存储，无法真正生成小程序码，只维护桌号列表 */
+    case 'table.list': {
+      d.tables = d.tables || [];
+      return { ok: true, tables: d.tables };
+    }
+    case 'table.save': {
+      d.tables = d.tables || [];
+      const raw = (data.numbers && data.numbers.length) ? data.numbers : [data.no];
+      const list = raw.map(v => String(v || '').trim().toUpperCase()).filter(Boolean);
+      // 与云端同口径：小程序码 scene 不支持中文/空格，录入时就拦掉
+      const bad = list.filter(no => !/^[0-9A-Za-z_-]{1,10}$/.test(no));
+      if (bad.length) return { ok: false, msg: '桌号只能用字母/数字/下划线/短横线（如 A1、B12）：小程序码不支持「' + bad[0] + '」这种写法' };
+      const added = [];
+      list.forEach(no => {
+        if (no && !d.tables.some(t => t.no === no)) {
+          d.tables.push({ no, sort: d.tables.length + 1, qrFileID: '' });
+          added.push(no);
+        }
+      });
+      save(d);
+      return { ok: true, added, skipped: [] };
+    }
+    case 'table.remove': {
+      d.tables = (d.tables || []).filter(t => t.no !== String(data.no || '').trim().toUpperCase());
+      save(d);
+      return { ok: true };
+    }
+    case 'table.qrcode':
+      return { ok: false, msg: '演示模式不支持生成小程序码，请接入云开发后使用' };
+    /* 店员管理：演示模式存本地数组，口径与云端一致（店长专属 + 加人需密码） */
+    case 'staff.list':
+      d.staffs = d.staffs || [];
+      return { ok: true, list: d.staffs.map(x => Object.assign({}, x, { bound: true })), env: [], max: 20 };
+    case 'staff.save': {
+      d.staffs = d.staffs || [];
+      const phone = String((data && data.phone) || '').replace(/\D/g, '');
+      if (!/^1\d{10}$/.test(phone)) return { ok: false, msg: '请填写 11 位手机号' };
+      const name = String((data && data.name) || '').trim().slice(0, 12);
+      const id = (data && data._id) || '';
+      if (d.staffs.some(x => x.phone === phone && x._id !== id)) return { ok: false, msg: '该手机号已在店员列表里' };
+      if (id) {
+        const i = d.staffs.findIndex(x => x._id === id);
+        if (i < 0) return { ok: false, msg: '店员记录不存在，请刷新后重试' };
+        d.staffs[i] = Object.assign({}, d.staffs[i], { phone, name });
+      } else {
+        if (d.staffs.length >= 20) return { ok: false, msg: '最多添加 20 名店员' };
+        d.staffs.push({ _id: 'sf' + Date.now().toString(36), phone, name, enable: true, createTime: Date.now() });
+      }
+      save(d);
+      return { ok: true, phone, name, bound: true };
+    }
+    case 'staff.toggle': {
+      d.staffs = d.staffs || [];
+      const i = d.staffs.findIndex(x => x._id === (data && data._id));
+      if (i < 0) return { ok: false, msg: '店员记录不存在，请刷新后重试' };
+      d.staffs[i].enable = data.enable !== false;
+      save(d);
+      return { ok: true, enable: d.staffs[i].enable };
+    }
+    case 'staff.remove':
+      d.staffs = (d.staffs || []).filter(x => x._id !== (data && data._id));
+      save(d);
+      return { ok: true };
     case 'invite.info':
       return { code: d.user.code, count: d.user.invited, records: [{ name: '微信用户_7788', time: '10-18', status: '已发放', reward: '100积分' }] };
     case 'admin.members':

@@ -1,7 +1,7 @@
 <view class="page">
   <view class="head">
     <view class="h-t">商家工作台</view>
-    <view class="h-d">辣想想啵啵鱼 · HMC华茂中心F1</view>
+    <view class="h-d">辣想想啵啵鱼 · HMC华茂中心F1<text wx:if="{{roleName}}" class="h-role">{{roleName}}</text></view>
   </view>
 
   <view class="sec" wx:if="{{today}}">

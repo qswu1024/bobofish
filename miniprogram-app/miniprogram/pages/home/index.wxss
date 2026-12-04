@@ -106,3 +106,4 @@
 .w-inp { height: 96rpx; line-height: 96rpx; }
 .w-btn.main { line-height: 1.4; }
 .w-btn.skip { padding: 10rpx 0; }
+.pk-save.warn { background: #fff4e5; color: #C2410C; border-radius: 10rpx; padding: 12rpx 16rpx; }

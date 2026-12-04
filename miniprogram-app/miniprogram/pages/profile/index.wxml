@@ -40,7 +40,11 @@
 
   <!-- 商家管理（仅授权手机号可见） -->
   <view class="menu" wx:if="{{showMerchant}}">
-    <view class="mi" data-url="/pages/merchant/login" bindtap="go"><text class="mi-ico">🏪</text>商家管理<text class="arr">›</text></view>
+    <view class="mi" data-url="/pages/merchant/login" bindtap="go">
+      <text class="mi-ico">🏪</text>商家管理
+      <text class="mi-pending" wx:if="{{pending > 0}}">{{pending}} 单待接单</text>
+      <text class="arr">›</text>
+    </view>
   </view>
 
   <view class="foot">辣想想啵啵鱼 · HMC华茂中心F1</view>

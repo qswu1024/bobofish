@@ -1,6 +1,7 @@
 // 商家会员管理：会员列表 + 手动调整积分
 const api = require('../../utils/api');
 const util = require('../../utils/util');
+const pwd = require('../../utils/pwd');
 const nav = require('./nav');
 
 Page(Object.assign({}, nav, {
@@ -27,9 +28,14 @@ Page(Object.assign({}, nav, {
         if (!r.confirm) return;
         const delta = Number(r.content);
         if (!delta) { wx.showToast({ title: '请输入有效数值', icon: 'none' }); return; }
-        api.call('admin.adjustPoints', { phone: m.phone, delta }).then(() => {
-          wx.showToast({ title: '已调整 ' + (delta > 0 ? '+' : '') + delta + ' 积分', icon: 'none' });
-          this.load();
+        // 会员积分属于会员设置，改动前要过设置密码（防止手滑多送几百积分）
+        pwd.confirm(this, { title: '调整积分', desc: '会员设置需输入设置密码确认' }).then(p => {
+          if (!p) return;
+          api.call('admin.adjustPoints', { phone: m.phone, delta, pwdToken: p.token }).then(res => {
+            if (res && res.ok === false) { if (res.pwdRequired) pwd.reset(); wx.showToast({ title: res.msg || '调整失败', icon: 'none' }); return; }
+            wx.showToast({ title: '已调整 ' + (delta > 0 ? '+' : '') + delta + ' 积分', icon: 'none' });
+            this.load();
+          });
         });
       }
     });

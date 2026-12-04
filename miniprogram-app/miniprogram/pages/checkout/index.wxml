@@ -8,8 +8,9 @@
         data-t="{{item}}" bindtap="pickType">{{item}}</view>
     </view>
     <view class="field" wx:if="{{eatType === '堂食'}}">
-      <text class="f-label">桌号<text class="f-opt">（选填）</text></text>
-      <input class="f-input" placeholder="可不填，如 A12" value="{{tableNo}}" bindinput="onTable" />
+      <text class="f-label">桌号<text class="f-opt">{{tableScanned ? '（扫码带入）' : '（选填）'}}</text></text>
+      <input class="f-input" placeholder="可不填，如 A12" value="{{tableNo}}" bindinput="onTable" bindblur="onTableBlur" />
+      <text wx:if="{{tableScanned}}" class="f-badge">已识别</text>
     </view>
     <view class="field" wx:if="{{eatType === '外送'}}">
       <text class="f-label">联系人</text>
@@ -74,7 +75,11 @@
       <text class="muted">{{couponTip}}</text>
     </view>
     <view class="row" wx:if="{{memberOffText}}">
-      <text>会员优惠（88折 · 最高减5元）</text><text class="v red">{{memberOffText}}</text>
+      <view style="flex:1;min-width:0">
+        <text>{{memberLabel}}</text>
+        <text class="muted" style="font-size:20rpx;display:block">{{memberSub}}</text>
+      </view>
+      <text class="v red">{{memberOffText}}</text>
     </view>
     <view class="row">
       <text>积分抵扣（{{points}} 积分，最高抵 {{maxDeduct}} 元）</text>
@@ -82,6 +87,13 @@
     </view>
     <view class="row" wx:if="{{eatType === '外送'}}">
       <text>配送费</text><text class="v">{{feeText}}</text>
+    </view>
+    <view class="row" wx:if="{{eatType !== '堂食'}}">
+      <view style="flex:1;min-width:0">
+        <text>打包费</text>
+        <text class="muted" style="font-size:20rpx;display:block">{{packFeeSub}}</text>
+      </view>
+      <text class="v">{{packFee > 0 ? packFeeText : '免打包费'}}</text>
     </view>
   </view>
 

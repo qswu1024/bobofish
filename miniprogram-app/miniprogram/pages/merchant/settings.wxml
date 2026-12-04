@@ -9,9 +9,24 @@
     <view class="m-form-row"><text class="fr-label">营业时间</text><input class="fr-input" value="{{store.hours}}" data-k="hours" bindinput="fStore" /></view>
     <view class="m-form-row"><text class="fr-label">起送价（元）</text><input class="fr-input" type="digit" value="{{store.minOrder}}" data-k="minOrder" bindinput="fStore" /></view>
     <view class="m-form-row"><text class="fr-label">配送费（元）</text><input class="fr-input" type="digit" value="{{store.deliveryFee}}" data-k="deliveryFee" bindinput="fStore" /></view>
+    <view class="m-form-row"><text class="fr-label">大打包盒（元/个）</text><input class="fr-input" type="digit" value="{{store.packBigFee}}" data-k="packBigFee" bindinput="fStore" /></view>
+    <view class="m-form-row"><text class="fr-label">米饭打包盒（元/个）</text><input class="fr-input" type="digit" value="{{store.packRiceFee}}" data-k="packRiceFee" bindinput="fStore" /></view>
+    <view class="fr-note">自提 / 外送自动计盒费：每口锅 1 个大盒（双锅套餐 2 个）、每份米饭 1 个米饭盒（含锅底「含主食·米饭」份数与单点米饭），套餐自带米饭不收小盒；堂食不收。填 0 = 该项不收（上限 50 元）</view>
     <view class="m-form-row"><text class="fr-label">门店电话</text><input class="fr-input" value="{{store.phone}}" data-k="phone" bindinput="fStore" /></view>
     <view class="m-form-row"><text class="fr-label">门店地址</text><input class="fr-input" value="{{store.addr}}" data-k="addr" bindinput="fStore" /></view>
     <view class="m-form-row col"><text class="fr-label">门店公告</text><textarea class="fr-area" value="{{store.notice}}" data-k="notice" bindinput="fStore" maxlength="200" auto-height /></view>
+  </view>
+
+  <!-- 店员与权限 -->
+  <view class="sec">
+    <view class="sec-t">店员与权限</view>
+    <view class="dbg-row" bindtap="goStaff">
+      <view class="dbg-l">
+        <view class="dbg-t">店员管理</view>
+        <view class="dbg-s">填手机号即开通后台（订单 / 菜品 / 配菜柜），可随时停用或删除</view>
+      </view>
+      <text class="dbg-arr">›</text>
+    </view>
   </view>
 
   <!-- 会员与积分规则 -->
@@ -19,6 +34,7 @@
     <view class="sec-t">会员与积分规则</view>
     <view class="m-form-row"><text class="fr-label">会员折扣（如88）</text><input class="fr-input" type="number" value="{{rules.discount}}" data-k="discount" bindinput="fRules" /></view>
     <view class="m-form-row"><text class="fr-label">折扣最高减（元）</text><input class="fr-input" type="digit" value="{{rules.maxOff}}" data-k="maxOff" bindinput="fRules" /></view>
+    <view class="fr-note">填 0 表示会员不享折扣；顾客端结算页与云端按同一口径计算，不会出现「页面显示减了、实收没减」</view>
     <view class="m-form-row"><text class="fr-label">会员费（元/月）</text><input class="fr-input" type="digit" value="{{rules.fee}}" data-k="fee" bindinput="fRules" /></view>
     <view class="m-form-row"><text class="fr-label">周一会员日抵（元）</text><input class="fr-input" type="digit" value="{{rules.mon}}" data-k="mon" bindinput="fRules" /></view>
     <view class="m-form-row"><text class="fr-label">周三会员日抵（元）</text><input class="fr-input" type="digit" value="{{rules.wed}}" data-k="wed" bindinput="fRules" /></view>
@@ -26,11 +42,13 @@
     <view class="fr-note">{{rules.pointsPerYuan || 100}} 积分 = 1 元；抵扣上限为优惠后金额的 {{rules.maxDeductRatio || 50}}%</view>
     <view class="m-form-row"><text class="fr-label">积分抵扣上限（%）</text><input class="fr-input" type="number" value="{{rules.maxDeductRatio}}" data-k="maxDeductRatio" bindinput="fRules" /></view>
     <view class="m-form-row"><text class="fr-label">积分兑换比（积分/元）</text><input class="fr-input" type="number" value="{{rules.pointsPerYuan}}" data-k="pointsPerYuan" bindinput="fRules" /></view>
-    <view class="m-form-row"><text class="fr-label">新人券（元）</text><input class="fr-input" type="digit" value="{{rules.newUserCoupon}}" data-k="newUserCoupon" bindinput="fRules" /></view>
+    <view class="m-form-row"><text class="fr-label">新人券（元/张）</text><input class="fr-input" type="digit" value="{{rules.newUserCoupon}}" data-k="newUserCoupon" bindinput="fRules" placeholder="如 10，填 0 停发" /></view>
+    <view class="fr-note">新用户注册即送 3 张（堂食 / 自取 / 外送 各一张），领取后 1 个月内有效，每张限对应就餐方式、每单限用一张。面额可自定义（0–100 元）：填 0 = 停止发放。发放后仍未被使用的新人券会同步为新面额（有效期不延长），顾客端券包、邀请页文案一并跟着变；已用券不回溯。</view>
     <view class="m-form-row"><text class="fr-label">邀请奖励（积分）</text><input class="fr-input" type="number" value="{{rules.inviterPoints}}" data-k="inviterPoints" bindinput="fRules" /></view>
   </view>
 
   <view class="m-btn {{saving ? 'dis' : ''}}" bindtap="save">保存全部设置</view>
+  <view class="pwd-note">🔒 会员与营销参数（折扣/积分/券面额）保存时需输入设置密码</view>
 
   <!-- 调试工具：config.DEBUG 为 false 时隐藏 -->
   <view class="sec" wx:if="{{showDebug}}">
@@ -62,4 +80,5 @@
 
   <include src="nav.wxml" />
 </view>
-<view wx:else class="empty">加载中…</view>
+<view wx:else class="empty">加载中…  <pwd-dialog id="pwdDialog" />
+</view>

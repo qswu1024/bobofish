@@ -1,0 +1,15 @@
+<view class="pd-wrap" wx:if="{{show}}" catchtap="noop" catchtouchmove="noop">
+  <view class="pd-mask"></view>
+  <view class="pd-card">
+    <view class="pd-t">🔒 {{title}}</view>
+    <view class="pd-d" wx:if="{{desc}}">{{desc}}</view>
+    <input class="pd-inp" password value="{{value}}" placeholder="请输入设置密码" placeholder-class="pd-ph"
+      maxlength="32" confirm-type="done" bindinput="onInput" bindconfirm="onOk" focus="{{show}}" />
+    <view class="pd-err" wx:if="{{err}}">{{err}}</view>
+    <view class="pd-tip">密码在云端配置（云函数环境变量 managePwd），校验通过后 5 分钟内免重复输入</view>
+    <view class="pd-btns">
+      <view class="pd-btn" bindtap="onCancel">取消</view>
+      <view class="pd-btn ok" bindtap="onOk">确认</view>
+    </view>
+  </view>
+</view>

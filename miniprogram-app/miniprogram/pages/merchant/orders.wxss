@@ -1,14 +1,22 @@
+.staff-bar { display: flex; justify-content: space-between; align-items: center; background: #fff4e5; border: 1rpx solid #f3d9b8; border-radius: 14rpx; padding: 16rpx 22rpx; margin-bottom: 18rpx; }
+.sb-t { font-size: 24rpx; color: #8a6a3f; }
+.sb-out { font-size: 24rpx; color: #e23a2e; padding: 4rpx 10rpx; }
 .page { padding: 24rpx 24rpx 0; }
 .tabs { white-space: nowrap; background: #fff; border-radius: 16rpx; padding: 8rpx; margin-bottom: 20rpx; }
 .tab { display: inline-block; font-size: 26rpx; color: #6b5b50; padding: 14rpx 28rpx; border-radius: 12rpx; }
 .tab.on { background: #e23a2e; color: #fff; font-weight: 700; }
+/* 待接单数量角标：白底红字，在选中（红底）与未选中状态下都看得清 */
+.tab-badge { display: inline-block; min-width: 26rpx; margin-left: 6rpx; padding: 0 8rpx; font-size: 20rpx; line-height: 26rpx; text-align: center; color: #e23a2e; background: #fff; border: 1rpx solid #e23a2e; border-radius: 14rpx; }
 .empty { text-align: center; color: #a08d80; font-size: 28rpx; padding: 100rpx 0; }
 .err-tip { font-size: 24rpx; color: #a08d80; margin-top: 12rpx; line-height: 1.6; }
 .retry { display: inline-block; margin-top: 24rpx; font-size: 26rpx; color: #e23a2e; border: 2rpx solid #e23a2e; border-radius: 30rpx; padding: 10rpx 40rpx; }
 .ocard { background: #fff; border-radius: 18rpx; padding: 24rpx; margin-bottom: 20rpx; }
-.oc-head { display: flex; justify-content: space-between; padding-bottom: 14rpx; border-bottom: 1rpx solid #f3ece3; }
+.oc-head { display: flex; justify-content: space-between; align-items: center; padding-bottom: 14rpx; border-bottom: 1rpx solid #f3ece3; }
+.oc-left { display: flex; align-items: center; flex-wrap: wrap; gap: 10rpx; flex: 1; min-width: 0; margin-right: 12rpx; }
 .oc-no { font-size: 24rpx; color: #6b5b50; }
-.oc-status { font-size: 26rpx; color: #e23a2e; font-weight: 700; }
+.oc-tag { font-size: 20rpx; color: #6b5b50; background: #f7f1e8; border-radius: 8rpx; padding: 2rpx 12rpx; }
+.oc-table { font-size: 26rpx; font-weight: 800; color: #fff; background: #e23a2e; border-radius: 10rpx; padding: 4rpx 16rpx; }
+.oc-status { font-size: 26rpx; color: #e23a2e; font-weight: 700; flex-shrink: 0; }
 .oc-body { display: flex; justify-content: space-between; align-items: baseline; padding: 18rpx 0 10rpx; }
 .oc-name { font-size: 30rpx; color: #2b2320; font-weight: 600; }
 .oc-more { font-size: 22rpx; color: #a08d80; font-weight: 400; }

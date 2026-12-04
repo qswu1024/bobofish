@@ -14,7 +14,7 @@
  *   方式A（推荐）：无需本脚本 —— 直接调用云函数 init 自动建集合+导入种子：
  *     开发者工具 → 云开发 → 云函数 → api → 测试 → { "action": "init" }
  *   方式B：本脚本导出后，在云开发控制台手动导入：
- *     1. 控制台 → 数据库 → 新建集合（名称与文件名一致，共 14 个）
+ *     1. 控制台 → 数据库 → 新建集合（名称与文件名一致，共 17 个）
  *     2. 集合详情 → 导入 → 选择对应 .json 文件 → 冲突处理选「Insert」
  *     3. settings.json 含固定 _id（store/rules），导入后主键不变
  */
@@ -25,7 +25,7 @@ const seed = require('../cloudfunctions/api/seed.js');
 
 // 与 cloudfunctions/api/index.js 中 COL 保持一致
 const ALL_COLLECTIONS = [
-  'settings', 'users', 'guodi', 'zones', 'drinks', 'packs', 'banners', 'notices',
+  'settings', 'users', 'guodi', 'zones', 'drinks', 'packs', 'banners', 'notices', 'extras',
   'orders', 'pointlogs', 'rechargelogs', 'invites', 'addresses', 'balancelogs'
 ];
 

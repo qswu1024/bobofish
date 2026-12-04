@@ -1,26 +1,35 @@
 const api = require('../../utils/api');
 const util = require('../../utils/util');
 const pack = require('../../utils/pack');
+const table = require('../../utils/table');
 const STAPLE_OPTS = ['2 份米饭', '4 个馒头', '1 份米饭 + 2 个馒头'];
 
 Page({
   data: {
     store: null, rules: null,
     cats: [], zones: [], curCat: '锅底',
-    guodiList: [], zoneGroups: [], curZone: null, drinkList: [],
-    packs: [], packSheet: null, showPack: false, pkGroups: [], pkSel: {}, pkDone: 0, pkNeed: 0, pkReady: false,
+    guodiList: [], zoneGroups: [], curZone: null, drinkList: [], extrasList: [], curExtra: null,
+    packs: [], packSheet: null, showPack: false, pkGroups: [], pkSel: {}, pkDone: 0, pkNeed: 0, pkReady: false, pkHint: '', pkWarn: false,
     kw: '', searchResults: [],
     cart: [], subtotal: 0, cartCount: 0, canPay: false,
-    stSheet: null, showStaple: false, showCart: false, stOpts: STAPLE_OPTS, stSel: 0, stQty: 1
+    stSheet: null, showStaple: false, showCart: false, stOpts: STAPLE_OPTS, stSel: 0, stQty: 1,
+    tableNo: ''
   },
   onLoad() {
     const app = getApp();
     const menu = app.globalData.menu;
     if (menu) this.setup(menu);
-    else api.call('menu.get').then(m => { app.globalData.menu = m; this.setup(m); });
+    // 后台再拉一次最新菜单：商家新增主食/打包盒、改价后，顾客端不该等到小程序重启才看得到。
+    // 先用缓存秒开，回包后再覆盖一次（购物车按 key 保留，不会丢已选商品）。
+    api.call('menu.get').then(m => {
+      if (!m || m.ok === false) return;
+      app.globalData.menu = m;
+      this.setup(m);
+    }).catch(() => {});
   },
   onShow() {
     this.syncCart();
+    this.syncTable();
     // 每次进入页面都按购物车重渲染份数角标（含"再来一单"回填的场景）
     const m = getApp().globalData.menu;
     if (m) this.renderMenu(m);
@@ -29,15 +38,55 @@ Page({
       getApp().globalData.entryCat = '';
     }
   },
+  // 扫桌码进入后，点餐页顶部展示「堂食 · 桌 X」，并强制堂食（桌码只可能是堂食）
+  syncTable() {
+    const no = table.current() || (getApp().globalData.tableNo || '');
+    if (no !== this.data.tableNo) this.setData({ tableNo: no });
+    if (no) {
+      getApp().globalData.tableNo = no;
+      getApp().globalData.eatType = '堂食';
+    }
+  },
+  // 换桌：扫错码/拼桌时手动修正（低版本基础库不支持可编辑弹窗，降级到结算页修改）
+  changeTable() {
+    if (!wx.canIUse('showModal.editable')) {
+      wx.showToast({ title: '请到结算页填写桌号', icon: 'none' });
+      return;
+    }
+    wx.showModal({
+      title: '切换桌号',
+      editable: true,
+      placeholderText: '如 A12',
+      content: this.data.tableNo || '',
+      success: r => {
+        if (!r.confirm) return;
+        const no = table.save(r.content, 'manual');
+        if (!no) { wx.showToast({ title: '桌号不能为空', icon: 'none' }); return; }
+        getApp().globalData.tableNo = no;
+        getApp().globalData.tableSource = 'manual';
+        getApp().globalData.eatType = '堂食';
+        this.setData({ tableNo: no });
+        wx.showToast({ title: '已切换到桌 ' + no, icon: 'none' });
+      }
+    });
+  },
   setup(menu) {
     const zones = menu.zones || [];
+    // 主食（米饭）/ 打包盒：锅底自带 2 人份主食，这里是额外加购的米饭和打包用的盒子
+    const extraCats = [];
+    (menu.extras || []).forEach(x => {
+      const c = x.cat || '主食';
+      if (c === '主食' || c === '打包盒') { if (extraCats.indexOf(c) < 0) extraCats.push(c); }
+    });
     const cats = [
       { name: '优惠套餐', ico: '🎁', label: '优惠套餐' },
       { name: '锅底', ico: '🍲', label: '锅底·主食' },
       { name: '配菜柜', ico: '🥬', label: '配菜柜', subs: zones.map(z => z.zone) },
       { name: '饮料', ico: '🥤', label: '饮料' }
     ];
-    this.setData({ store: menu.store, rules: menu.rules, cats, zones, packs: menu.packs || [] });
+    // 只有后台真的配了「主食/打包盒」才显示分类，避免空分类占位置
+    extraCats.forEach(c => cats.splice(c === '主食' ? 2 : cats.length, 0, { name: c, ico: c === '主食' ? '🍚' : '📦', label: c }));
+    this.setData({ store: menu.store, rules: menu.rules, cats, zones, packs: (menu.packs || []).map(p => Object.assign({}, p, pack.quote(menu, p))) });
     this.renderMenu(menu);
     this.syncCart();
   },
@@ -53,7 +102,15 @@ Page({
       })
     }));
     const drinkList = (menu.drinks || []).filter(d => d.status !== 'off').map(d => Object.assign({}, d, { qty: qtyOf('d_' + d.name), soldout: !!d.soldout }));
-    this.setData({ guodiList, zoneGroups, drinkList });
+    // 主食 / 打包盒：按 id 定位（无 id 的老数据按名称兜底），单位「份 / 个」直接展示在价格后
+    const extrasList = (menu.extras || []).filter(x => x.status !== 'off').map(x => {
+      const id = x.id || x.name;
+      return Object.assign({}, x, {
+        id, priceText: util.fmt(x.price), unit: x.unit || (x.cat === '打包盒' ? '个' : '份'),
+        qty: qtyOf('x_' + id), soldout: !!x.soldout
+      });
+    });
+    this.setData({ guodiList, zoneGroups, drinkList, extrasList });
     this.switchCat(this.data.curCat);
     if (this.data.kw) this.doSearch();
   },
@@ -73,20 +130,28 @@ Page({
     (this.data.drinkList || []).forEach(d => {
       if (d.name.indexOf(kw) > -1) res.push({ type: 'drink', key: 'd_' + d.name, name: d.name, ico: d.ico || '🥤', catName: '饮料', priceText: util.fmt(d.price), unit: '元', soldout: d.soldout, qty: d.qty });
     });
+    (this.data.extrasList || []).forEach(x => {
+      if (x.name.indexOf(kw) > -1) res.push({ type: 'extra', key: 'x_' + x.id, id: x.id, name: x.name, ico: x.ico || (x.cat === '打包盒' ? '📦' : '🍚'), catName: x.cat || '主食', priceText: x.priceText, unit: '/' + x.unit, soldout: x.soldout, qty: x.qty });
+    });
     this.setData({ searchResults: res });
   },
   /* 搜索结果里的配菜/饮料加减：转发到对应分类处理器，购物车与角标自动同步 */
   srOp(e) {
-    const { type, name, zone, d } = e.currentTarget.dataset;
+    const { type, name, zone, id, d } = e.currentTarget.dataset;
     if (type === 'side') this.sideOp({ currentTarget: { dataset: { name, zone, d } } });
     else if (type === 'drink') this.drinkOp({ currentTarget: { dataset: { name, d } } });
+    else if (type === 'extra') this.extraOp({ currentTarget: { dataset: { id, name, d } } });
   },
   switchCat(c) {
     const cur = this.data.cats.find(x => x.name === c) ? c : (String(c).indexOf('元') > -1 ? String(parseInt(c)) + '元区' : '锅底');
     this.setData({ curCat: cur });
     const zoneMatch = cur.match(/^(\d+)元区$/);
     // 仅价格分区显示 curZone 列表；切到其它分类必须清空，否则 10元区列表会残留在饮料等分类页面上
-    this.setData({ curZone: zoneMatch ? (this.data.zoneGroups.find(g => g.zone === parseInt(zoneMatch[1])) || null) : null });
+    const extraMatch = cur === '主食' || cur === '打包盒';
+    this.setData({
+      curZone: zoneMatch ? (this.data.zoneGroups.find(g => g.zone === parseInt(zoneMatch[1])) || null) : null,
+      curExtra: extraMatch ? { name: cur, items: (this.data.extrasList || []).filter(x => (x.cat || '主食') === cur) } : null
+    });
     this.renderCats();
   },
   renderCats() {
@@ -152,7 +217,11 @@ Page({
       if (g.fixed) { done += 1; return; }
       done += Math.min((sel[g.key] && sel[g.key].pkTotal) || 0, g.need);
     });
-    this.setData({ pkDone: done, pkNeed: need, pkReady: done >= need && need > 0 });
+    const ready = done >= need && need > 0;
+    // 选齐后给出「这一套单点多少钱」，套餐和单点哪个划算一目了然
+    const sheet = this.data.packSheet || {};
+    const h = ready ? pack.selHint(getApp().globalData.menu || {}, sheet.price, groups, sel) : { text: '', warn: false };
+    this.setData({ pkDone: done, pkNeed: need, pkReady: ready, pkHint: h.text, pkWarn: h.warn });
   },
   confirmPack() {
     const p = this.data.packSheet;
@@ -224,6 +293,15 @@ Page({
     const dk = this.data.drinkList.find(x => x.name === name);
     this.addToCart({ key: 'd_' + name, cat: '饮料', name, spec: '', price: dk.price, qty: Number(d) }, true);
   },
+  /* 主食（米饭）/ 打包盒加减：价格与单位都按后台配置，购物车里显示「2.00元/份」 */
+  extraOp(e) {
+    const { id, name, d } = e.currentTarget.dataset;
+    const it = (this.data.extrasList || []).find(x => x.id === id || x.name === name);
+    if (!it) return;
+    if (Number(d) > 0 && it.soldout) { wx.showToast({ title: it.name + '已售罄', icon: 'none' }); return; }
+    const unit = it.unit || (it.cat === '打包盒' ? '个' : '份');
+    this.addToCart({ key: 'x_' + it.id, cat: it.cat || '主食', name: it.name, spec: util.fmt(it.price) + '/' + unit, price: it.price, zone: 0, qty: Number(d) }, true);
+  },
   addToCart(item, delta) {
     const app = getApp();
     const cart = app.globalData.cart;
@@ -246,12 +324,15 @@ Page({
     const subtotal = util.moneyFloor(cart.reduce((s, i) => s + i.price * i.qty, 0));
     const count = cart.reduce((s, i) => s + i.qty, 0);
     const store = this.data.store || getApp().globalData.store || { minOrder: 20 };
+    const eatType = getApp().globalData.eatType || '堂食';
     // 起送价仅外送生效（堂食/自提无起送限制）
-    const needMin = (getApp().globalData.eatType || '堂食') === '外送';
+    const needMin = eatType === '外送';
     const cartView = cart.map(i => Object.assign({}, i, { lineTotal: util.fmt(i.price * i.qty) }));
     this.setData({
       cart: cartView, subtotal: util.fmt(subtotal), cartCount: count, subtotalRaw: subtotal,
-      feeText: store.deliveryFee > 0 ? util.fmt(store.deliveryFee) : '免配送费',
+      // 费用说明跟着就餐方式走：自提只有打包费，外送是配送费 + 打包费，堂食不显示
+      // 打包费按「每锅 1 个大盒 + 每份米饭 1 个米饭盒」算，与结算页/云端同口径
+      feeTip: util.feeTipOf(store, eatType, cart, (getApp().globalData.menu || {}).packs || []),
       canPay: count > 0 && (!needMin || subtotal >= store.minOrder),
       payText: count === 0 ? '去结算' : ((!needMin || subtotal >= store.minOrder) ? '去结算' : fmtMin(store.minOrder))
     });

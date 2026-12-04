@@ -1,0 +1,55 @@
+<view class="page">
+  <view class="tip-top">店员只能用「订单 / 菜品 / 配菜柜」，改设置、看会员、退款都不行。加完手机号，店员用自己的微信打开小程序 →「我的」→ 商家管理，点一下就能进后台。</view>
+
+  <view class="sec">
+    <view class="sec-t">添加店员</view>
+    <view class="m-form-row">
+      <text class="fr-label">手机号</text>
+      <input class="fr-input" type="number" maxlength="11" placeholder="店员本人的手机号" value="{{phone}}" bindinput="fPhone" />
+    </view>
+    <view class="m-form-row">
+      <text class="fr-label">备注姓名</text>
+      <input class="fr-input" maxlength="12" placeholder="如 小王（可不填）" value="{{name}}" bindinput="fName" />
+    </view>
+    <view class="m-btn sm {{busy ? 'dis' : ''}}" bindtap="add">添加店员</view>
+    <view class="hint">🔒 添加要输设置密码。手机号最好是店员在小程序里授权过的那个；没授权也能先加，对方授权后自动生效（他换微信也不掉权限）。</view>
+  </view>
+
+  <view class="sec" wx:if="{{list.length}}">
+    <view class="sec-h">
+      <text class="t">店员（{{list.length}} 人）</text>
+      <text class="more">点姓名可改备注</text>
+    </view>
+    <view class="scard" wx:for="{{list}}" wx:key="_id">
+      <view class="sc-l" data-i="{{index}}" bindtap="rename">
+        <view class="sc-n">
+          {{item.name || '未命名'}}
+          <text class="sc-tag {{item.enable ? 'on' : 'off'}}">{{item.enable ? '已开通' : '已停用'}}</text>
+          <text class="sc-tag wait" wx:if="{{!item.bound}}">待授权手机号</text>
+        </view>
+        <view class="sc-p">{{item.phone}}</view>
+      </view>
+      <view class="sc-r">
+        <view class="m-switch {{item.enable ? 'on' : ''}}" data-i="{{index}}" catchtap="toggle"><view class="dot"></view></view>
+        <text class="sc-del" data-i="{{index}}" bindtap="remove">删除</text>
+      </view>
+    </view>
+    <view class="hint">停用 / 删除后，该店员下次进后台页面就会被退回登录页（云端 30 秒内同步，不用等他重新登录）。</view>
+  </view>
+
+  <view class="sec" wx:if="{{env.length}}">
+    <view class="sec-t">云端名单（只读）</view>
+    <view class="env-row" wx:for="{{env}}" wx:key="index">
+      <text class="env-i">{{index + 1}}</text>
+      <text class="env-v">{{item.phone || item.openidMasked}}</text>
+      <text class="env-t">环境变量 staff</text>
+    </view>
+    <view class="hint">这些是在云函数环境变量 staff 里配的老店员，要改得去云开发控制台；以后加人直接用上面的「添加店员」就行，不用再动环境变量。</view>
+  </view>
+
+  <view wx:if="{{loading}}" class="empty">加载中…</view>
+  <view wx:elif="{{!list.length && !env.length}}" class="empty">还没有店员，先在上面加一个</view>
+
+  <include src="nav.wxml" />
+  <pwd-dialog id="pwdDialog" />
+</view>

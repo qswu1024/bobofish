@@ -3,7 +3,7 @@
   <view class="mcard" wx:if="{{user && user.member}}">
     <view class="mc-badge">👑 尊享会员</view>
     <view class="mc-exp">{{user.memberExp}} 到期</view>
-    <view class="mc-tip">88折与抵用券结算时可叠加 · 先抵扣后打折</view>
+    <view class="mc-tip">{{discount}}折与抵用券结算时可叠加 · 先抵扣后打折</view>
   </view>
   <view class="mcard gray" wx:else>
     <view class="mc-badge">👑 尊享会员</view>
@@ -24,14 +24,14 @@
       <view class="b-ico">周一</view>
       <view class="b-info">
         <view class="b-t">每周一发一张 {{monText}} 抵用券（仅周一可用）</view>
-        <view class="b-d">限抵一份 {{mon}} 元及以内配菜/饮料，可与88折叠加</view>
+        <view class="b-d">限抵一份 {{mon}} 元及以内配菜/饮料，可与{{discount}}折叠加</view>
       </view>
     </view>
     <view class="bene">
       <view class="b-ico">周三</view>
       <view class="b-info">
         <view class="b-t">每周三发一张 {{wedText}} 抵用券（仅周三可用）</view>
-        <view class="b-d">限抵一份 {{wed}} 元及以内配菜/饮料，先抵扣后88折</view>
+        <view class="b-d">限抵一份 {{wed}} 元及以内配菜/饮料，先抵扣后{{discount}}折</view>
       </view>
     </view>
   </view>

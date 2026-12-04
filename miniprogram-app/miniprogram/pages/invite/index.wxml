@@ -1,7 +1,8 @@
 <view class="page">
   <view class="hero">
     <view class="h-t">邀请好友 · 双方有礼</view>
-    <view class="h-d">好友通过您的邀请码完成首单：好友得 {{newUserCoupon}} 元新人券，您得 {{inviterPoints}} 积分</view>
+    <view class="h-d" wx:if="{{newUserCoupon > 0}}">好友通过您的邀请码完成首单：好友得 {{newUserCoupon}} 元新人券 ×3（堂食 / 自取 / 外送 各一张，领取后 1 个月内有效），您得 {{inviterPoints}} 积分</view>
+    <view class="h-d" wx:else>好友通过您的邀请码完成首单：您得 {{inviterPoints}} 积分</view>
     <view class="code-card">
       <view class="cc-label">我的邀请码</view>
       <view class="cc-code">{{code || '—'}}</view>

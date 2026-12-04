@@ -1,4 +1,8 @@
 .page { padding: 20rpx 24rpx 40rpx; }
+/* 堂食桌号条：扫码下单自动带入，和取餐码一起作为「送到哪桌」的凭证 */
+.table-hd { display: flex; align-items: center; justify-content: space-between; background: linear-gradient(90deg, #FFF1E2, #FFE2CE); border: 1rpx solid #F6CFB0; border-radius: 20rpx; padding: 20rpx 28rpx; margin-bottom: 20rpx; }
+.th-l { font-size: 26rpx; color: #A9774F; font-weight: 600; }
+.th-n { font-size: 40rpx; font-weight: 800; color: #B3441F; }
 .sec { background: #fff; border-radius: 20rpx; padding: 28rpx 24rpx; margin-bottom: 20rpx; }
 .sec-t { font-size: 30rpx; font-weight: 700; color: #2b2320; margin-bottom: 20rpx; }
 .empty { text-align: center; padding: 120rpx 0; color: #a08d80; font-size: 28rpx; }

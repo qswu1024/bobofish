@@ -56,7 +56,7 @@
       <view class="pk-body">
         <view class="pk-name"><text wx:if="{{item.tag}}" class="tag">{{item.tag}}</text>{{item.name}}</view>
         <view class="pk-desc">{{item.desc}}</view>
-        <view class="pk-bottom"><text class="pk-price">{{item.price}}<text class="pk-orig">元</text><text class="pk-old">/单点{{item.orig}}元</text></text><text class="pk-buy">{{item.soldout ? '已售罄' : '查看详情'}}</text></view>
+        <view class="pk-bottom"><text class="pk-price">{{item.price}}<text class="pk-orig">元</text><text wx:if="{{item.orig > 0}}" class="pk-old">/单点{{item.orig}}元</text></text><text class="pk-buy">{{item.soldout ? '已售罄' : '查看详情'}}</text></view>
       </view>
     </view>
   </scroll-view>
@@ -81,7 +81,7 @@
       <view style="flex:1">
         <view class="sh-name">{{packSheet.name}}</view>
         <view class="sh-desc">{{packSheet.desc}}</view>
-        <view class="sh-price">{{packSheet.price}}元 <text class="sh-old">单点{{packSheet.orig}}元</text></view>
+        <view class="sh-price">{{packSheet.price}}元 <text wx:if="{{packSheet.orig > 0}}" class="sh-old">单点{{packSheet.orig}}元</text></view>
       </view>
     </view>
     <view class="opt-group"><view class="og-t">套餐包含（按规则自选）</view>
@@ -101,7 +101,7 @@
           </view>
         </view>
       </view>
-      <view class="pk-save ok" wx:if="{{pkReady}}">✓ 已选齐，所选项打包为套餐价 {{packSheet.price}}元 结算</view>
+      <view class="pk-save {{pkWarn?'warn':'ok'}}" wx:if="{{pkReady}}">{{pkWarn?'⚠':'✓'}} 已选齐，{{pkHint}}</view>
       <view class="pk-save" wx:else>还需选择 {{pkNeed - pkDone}} 份，选满后按套餐价结算</view>
       <button class="sh-cta {{pkReady?'':'dis'}}" bindtap="confirmPack">加入购物车（{{packSheet.price}}元）</button>
     </block>

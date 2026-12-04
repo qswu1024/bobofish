@@ -1,0 +1,3 @@
+{"id":"x1","cat":"主食","name":"米饭","price":2,"unit":"份","ico":"🍚","status":"on","soldout":false,"sort":1}
+{"id":"x2","cat":"打包盒","name":"啵啵鱼大号打包盒","price":2,"unit":"个","ico":"📦","status":"on","soldout":false,"sort":2}
+{"id":"x3","cat":"打包盒","name":"打包盒","price":1,"unit":"个","ico":"🥡","status":"on","soldout":false,"sort":3}

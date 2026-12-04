@@ -8,7 +8,7 @@ Page({
     store: null, rules: null, banners: [], notices: [], packs: { act: [], hot: [] },
     user: null, eatType: '堂食', bnCur: 0,
     packSheet: null, showPack: false, showNotice: false,
-    pkGroups: [], pkSel: {}, pkDone: 0, pkNeed: 0, pkReady: false,
+    pkGroups: [], pkSel: {}, pkDone: 0, pkNeed: 0, pkReady: false, pkHint: '', pkWarn: false,
     showWelcome: false, nick: '', showPrivacy: false
   },
   onLoad(options) {
@@ -31,7 +31,7 @@ Page({
       app.globalData.store = menu.store;
       app.globalData.menu = menu;
       app.globalData.user = u.user;
-      const packs = menu.packs || [];
+      const packs = (menu.packs || []).map(p => Object.assign({}, p, pack.quote(menu, p)));
       this.setData({
         store: menu.store, rules: menu.rules, banners: menu.banners || [], notices: menu.notices || [],
         user: u.user, couponCount: util.couponCount(u.user), eatType: app.globalData.eatType,
@@ -153,7 +153,11 @@ Page({
       if (g.fixed) { done += 1; return; }
       done += Math.min((sel[g.key] && sel[g.key].pkTotal) || 0, g.need);
     });
-    this.setData({ pkDone: done, pkNeed: need, pkReady: done >= need && need > 0 });
+    const ready = done >= need && need > 0;
+    // 选齐后给出「这一套单点多少钱」，套餐和单点哪个划算一目了然
+    const sheet = this.data.packSheet || {};
+    const h = ready ? pack.selHint(getApp().globalData.menu || {}, sheet.price, groups, sel) : { text: '', warn: false };
+    this.setData({ pkDone: done, pkNeed: need, pkReady: ready, pkHint: h.text, pkWarn: h.warn });
   },
   /* 套餐加入购物车：整单按套餐价结算，所选锅底/配菜/饮料不再单独计费 */
   confirmPack() {

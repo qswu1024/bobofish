@@ -17,6 +17,9 @@
 .mi { display: flex; align-items: center; padding: 30rpx 0; border-bottom: 1rpx solid #f3ece3; font-size: 28rpx; color: #2b2320; }
 .mi:last-child { border-bottom: none; }
 .mi-ico { margin-right: 18rpx; }
+/* 未处理订单提醒：商家管理入口上的红色角标（后面紧跟箭头，别再吃一次 auto 间距） */
+.mi-pending { margin-left: auto; margin-right: 10rpx; font-size: 22rpx; color: #fff; background: #e23a2e; border-radius: 22rpx; padding: 4rpx 16rpx; font-weight: 700; }
+.mi-pending + .arr { margin-left: 0; }
 .arr { margin-left: auto; color: #c9bcae; font-size: 34rpx; }
 
 .foot { text-align: center; font-size: 22rpx; color: #c9bcae; padding: 50rpx 0 20rpx; }

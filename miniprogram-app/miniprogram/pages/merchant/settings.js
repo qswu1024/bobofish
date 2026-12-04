@@ -1,6 +1,7 @@
-// 商家设置：门店信息 + 会员/积分规则 + 调试工具 + 退出登录
+// 商家设置：门店信息 + 店员管理入口 + 会员/积分规则 + 调试工具 + 退出登录
 const api = require('../../utils/api');
 const config = require('../../config/index.js');
+const pwd = require('../../utils/pwd');
 const nav = require('./nav');
 
 Page(Object.assign({}, nav, {
@@ -17,9 +18,11 @@ Page(Object.assign({}, nav, {
   load() {
     api.call('menu.get').then(m => {
       getApp().globalData.menu = m;
-      this.setData({ store: Object.assign({}, m.store), rules: Object.assign({}, m.rules) });
+      this.setData({ store: Object.assign({ packBigFee: 2, packRiceFee: 1 }, m.store), rules: Object.assign({}, m.rules) });
     });
   },
+  // 店员管理：加手机号 / 停用 / 删除（只有店长能进，云端 staff.* 接口同样只放行店长）
+  goStaff() { wx.navigateTo({ url: '/pages/merchant/staff' }); },
   fStore(e) {
     const k = e.currentTarget.dataset.k;
     const store = Object.assign({}, this.data.store);
@@ -44,20 +47,33 @@ Page(Object.assign({}, nav, {
     if (this.data.saving) return;
     const s = this.data.store, r = this.data.rules;
     this.setData({ saving: true });
+    // 本页同时保存会员折扣、积分比例、券面额等营销/会员参数 → 需要设置密码
+    pwd.confirm(this, { title: '保存设置', desc: '会员与营销参数（折扣/积分/券面额）需输入设置密码确认' }).then(p => {
+      if (!p) { this.setData({ saving: false }); return; }
+      this.doSave(s, r, p.token);
+    });
+  },
+  doSave(s, r, pwdToken) {
     api.call('settings.save', {
+      pwdToken,
       store: {
         hours: s.hours, minOrder: Number(s.minOrder) || 0,
-        deliveryFee: Number(s.deliveryFee) || 0, phone: s.phone, addr: s.addr, notice: s.notice
+        deliveryFee: Number(s.deliveryFee) || 0, phone: s.phone, addr: s.addr, notice: s.notice,
+        // 打包盒单价（自提/外送按盒数自动算），夹紧 0–50 与云端 settings.save 的校验保持一致
+        packBigFee: Math.min(Math.max(0, Number(s.packBigFee) || 0), 50),
+        packRiceFee: Math.min(Math.max(0, Number(s.packRiceFee) || 0), 50)
       },
       rules: {
         discount: Number(r.discount) || 0, maxOff: Number(r.maxOff) || 0, fee: Number(r.fee) || 0,
         mon: Number(r.mon) || 0, wed: Number(r.wed) || 0,
         earnPerYuan: Number(r.earnPerYuan) || 1, pointsPerYuan: Number(r.pointsPerYuan) || 100,
         maxDeductRatio: Number(r.maxDeductRatio) || 50,
-        newUserCoupon: Number(r.newUserCoupon) || 0, inviterPoints: Number(r.inviterPoints) || 0
+        // 新人券面额：0 = 停止发放，上限 100 元（防手误多打个 0 就送出去几百块）
+        newUserCoupon: Math.min(Math.max(0, Number(r.newUserCoupon) || 0), 100), inviterPoints: Number(r.inviterPoints) || 0
       }
-    }).then(() => {
+    }).then(res => {
       this.setData({ saving: false });
+      if (res && res.ok === false) { if (res.pwdRequired) pwd.reset(); wx.showToast({ title: res.msg || '保存失败', icon: 'none' }); return; }
       wx.showToast({ title: '设置已保存', icon: 'success' });
       this.load();
     }).catch(() => this.setData({ saving: false }));
@@ -139,6 +155,9 @@ Page(Object.assign({}, nav, {
       success: r => {
         if (!r.confirm) return;
         wx.removeStorageSync('merchantLogged');
+        require('../../utils/role').clear();
+        require('../../utils/pwd').reset();
+        require('../../utils/notify').setRole(''); // 退出后不再响「未处理订单」（下次重新登录/重启再开）
         wx.redirectTo({ url: '/pages/merchant/login' });
       }
     });

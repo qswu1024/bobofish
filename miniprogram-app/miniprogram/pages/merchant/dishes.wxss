@@ -30,3 +30,14 @@
 .img-box { display: flex; align-items: center; gap: 18rpx; margin-top: 16rpx; }
 .img-pv { width: 150rpx; height: 150rpx; border-radius: 16rpx; background: #f7f1e8; }
 .img-clear { font-size: 24rpx; color: #8a7568; border: 2rpx solid #c9bcae; border-radius: 24rpx; padding: 4rpx 22rpx; }
+
+/* 主食 / 打包盒：弹层里的分类切换 */
+.fr-seg { display: flex; gap: 14rpx; }
+.fs { font-size: 24rpx; color: #6b5b50; background: #f7f1e8; border-radius: 24rpx; padding: 8rpx 26rpx; }
+.fs.on { color: #fff; background: #e23a2e; font-weight: 700; }
+
+/* 主食/打包盒空态：老库没写入默认项时的自愈入口 */
+.ex-empty { background: #fff; border-radius: 20rpx; padding: 36rpx 28rpx; margin-bottom: 20rpx; text-align: center; }
+.ee-t { font-size: 30rpx; font-weight: 700; color: #3b2f28; }
+.ee-d { font-size: 24rpx; color: #9a8b7e; margin: 10rpx 0 24rpx; line-height: 1.6; }
+.ee-b { display: inline-block; background: #e23a2e; color: #fff; font-size: 26rpx; font-weight: 700; border-radius: 40rpx; padding: 14rpx 40rpx; }

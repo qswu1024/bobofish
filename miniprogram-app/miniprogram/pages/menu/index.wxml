@@ -1,6 +1,18 @@
 <view class="menu-page">
+  <!-- 扫桌码进入：桌号自动带入，堂食点餐 -->
+  <view class="table-bar" wx:if="{{tableNo}}">
+    <view class="tb-l">
+      <text class="tb-ico">🍽️</text>
+      <view>
+        <view class="tb-t">堂食 · 桌 {{tableNo}}</view>
+        <view class="tb-s">桌号已自动带入，下单不用再填</view>
+      </view>
+    </view>
+    <text class="tb-btn" bindtap="changeTable">换桌</text>
+  </view>
+
   <!-- 搜索 -->
-  <view class="menu-top"><view class="search"><text>🔍</text><input class="search-ipt" placeholder="搜索锅底 / 配菜 / 饮料" placeholder-class="search-ph" value="{{kw}}" confirm-type="search" bindinput="onSearchInput" /><text wx:if="{{kw}}" class="sr-clear" bindtap="clearSearch">✕</text></view></view>
+  <view class="menu-top"><view class="search"><text>🔍</text><input class="search-ipt" placeholder="搜索锅底 / 配菜 / 饮料 / 主食" placeholder-class="search-ph" value="{{kw}}" confirm-type="search" bindinput="onSearchInput" /><text wx:if="{{kw}}" class="sr-clear" bindtap="clearSearch">✕</text></view></view>
 
   <view class="menu-wrap">
     <!-- 左侧分类 -->
@@ -33,9 +45,9 @@
             <view class="d-bottom">
               <text class="d-price">{{item.priceText}}<text class="d-unit">{{item.unit}}</text></text>
               <view class="stepper" wx:if="{{item.type !== 'guodi'}}">
-                <button wx:if="{{item.qty>0}}" class="minus" data-type="{{item.type}}" data-name="{{item.name}}" data-zone="{{item.zone}}" data-d="-1" catchtap="srOp">−</button>
+                <button wx:if="{{item.qty>0}}" class="minus" data-type="{{item.type}}" data-id="{{item.id}}" data-name="{{item.name}}" data-zone="{{item.zone}}" data-d="-1" catchtap="srOp">−</button>
                 <text wx:if="{{item.qty>0}}" class="qty">{{item.qty}}</text>
-                <button wx:if="{{!item.soldout}}" class="plus" data-type="{{item.type}}" data-name="{{item.name}}" data-zone="{{item.zone}}" data-d="1" catchtap="srOp">＋</button>
+                <button wx:if="{{!item.soldout}}" class="plus" data-type="{{item.type}}" data-id="{{item.id}}" data-name="{{item.name}}" data-zone="{{item.zone}}" data-d="1" catchtap="srOp">＋</button>
                 <button wx:else class="so-btn">售罄</button>
               </view>
               <view class="stepper" wx:else>
@@ -84,7 +96,7 @@
             <view class="d-name">{{item.name}} <text wx:if="{{item.tag}}" class="tag">{{item.tag}}</text><text wx:if="{{item.soldout}}" class="so-tag">售罄</text></view>
             <view class="d-desc">{{item.desc}}\n<text class="d-intro">✔ {{item.detail[0]}}</text></view>
             <view class="d-bottom">
-              <text class="d-price">{{item.price}}<text class="d-unit">元 / 单点{{item.orig}}元</text></text>
+              <text class="d-price">{{item.price}}<text class="d-unit">元<text wx:if="{{item.orig > 0}}"> / 单点{{item.orig}}元</text></text></text>
               <view class="stepper" catchtap="noop">
                 <view wx:if="{{!item.soldout}}" class="pk-buy" data-id="{{item.id}}" catchtap="openPack">选套餐 ›</view>
                 <view wx:else class="so-btn">已售罄</view>
@@ -145,6 +157,27 @@
         </view>
       </block>
 
+      <!-- 主食（米饭）/ 打包盒 -->
+      <block wx:if="{{!kw && curExtra}}">
+        <view class="side-tip">{{curExtra.name === '主食' ? '🍚 锅底已含 2 人份主食，这里可按份加购' : '📦 自提 / 外送需要打包时按个加购'}}</view>
+        <view class="dish-card {{item.soldout?'so':''}}" wx:for="{{curExtra.items}}" wx:key="id">
+          <view class="d-ph d-ph-s">{{item.ico || (curExtra.name === '主食' ? '🍚' : '📦')}}</view>
+          <view class="d-info">
+            <view class="d-name">{{item.name}}<text wx:if="{{item.soldout}}" class="so-tag">售罄</text></view>
+            <view class="d-desc">{{item.cat === '打包盒' ? '打包带走必备 · 按个计费' : '东北大米 · 每份一碗'}}</view>
+            <view class="d-bottom">
+              <text class="d-price">{{item.priceText}}<text class="d-unit">/{{item.unit}}</text></text>
+              <view class="stepper">
+                <button wx:if="{{item.qty>0}}" class="minus" data-id="{{item.id}}" data-name="{{item.name}}" data-d="-1" catchtap="extraOp">−</button>
+                <text wx:if="{{item.qty>0}}" class="qty">{{item.qty}}</text>
+                <button wx:if="{{!item.soldout}}" class="plus" data-id="{{item.id}}" data-name="{{item.name}}" data-d="1" catchtap="extraOp">＋</button>
+                <button wx:else class="so-btn">售罄</button>
+              </view>
+            </view>
+          </view>
+        </view>
+      </block>
+
       <!-- 饮料 -->
       <block wx:if="{{!kw && curCat==='饮料'}}">
         <view class="dish-card {{item.soldout?'so':''}}" wx:for="{{drinkList}}" wx:key="name">
@@ -173,7 +206,7 @@
   <!-- 购物车条 -->
   <view class="cart-bar" wx:if="{{cartCount>0}}">
     <view class="cb-icon" bindtap="toggleCart">🛒<view wx:if="{{cartCount}}" class="cb-badge">{{cartCount}}</view></view>
-    <view class="cb-total"><b>{{subtotal}}</b><small>{{feeText === '免配送费' ? '外送免配送费' : '另收配送费 ' + feeText + '（外送）'}}</small></view>
+    <view class="cb-total"><b>{{subtotal}}</b><small>{{feeTip}}</small></view>
     <view class="cb-add" bindtap="addMore">加菜</view>
     <view class="cb-btn {{canPay?'':'disabled'}}" bindtap="goCheckout">{{payText}}</view>
   </view>
@@ -232,7 +265,7 @@
       <view style="flex:1">
         <view class="sh-name">{{packSheet.name}}</view>
         <view class="sh-desc">{{packSheet.desc}}</view>
-        <view class="sh-price">{{packSheet.price}}元 <text class="sh-old">单点{{packSheet.orig}}元</text></view>
+        <view class="sh-price">{{packSheet.price}}元 <text wx:if="{{packSheet.orig > 0}}" class="sh-old">单点{{packSheet.orig}}元</text></view>
       </view>
     </view>
     <view class="opt-group"><view class="og-t">套餐包含（按规则自选）</view>
@@ -249,7 +282,7 @@
             data-gkey="{{g.key}}" data-name="{{item}}" bindtap="pkPick">{{item}}{{pkSel[g.key][item] > 1 ? ' ×' + pkSel[g.key][item] : ''}}<text wx:if="{{pkSel[g.key][item] > 0}}" class="pk-minus" data-gkey="{{g.key}}" data-name="{{item}}" catchtap="pkSub">−</text></text>
         </view>
       </view>
-      <view class="pk-save ok" wx:if="{{pkReady}}">✓ 已选齐，{{packSheet.saveText}}</view>
+      <view class="pk-save {{pkWarn?'warn':'ok'}}" wx:if="{{pkReady}}">{{pkWarn?'⚠':'✓'}} 已选齐，{{pkHint}}</view>
       <view class="pk-save" wx:else>还需选择 {{pkNeed - pkDone}} 份，选满后按套餐价结算</view>
       <button class="sh-cta {{pkReady?'':'dis'}}" bindtap="confirmPack">加入购物车（{{packSheet.price}}元）</button>
     </block>

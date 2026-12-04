@@ -19,7 +19,7 @@ function isAdminPhone(u) {
 }
 
 Page({
-  data: { user: null, balanceText: '', points: 0, couponCount: 0, showMerchant: false },
+  data: { user: null, balanceText: '', points: 0, couponCount: 0, showMerchant: false, pending: 0 },
   onShow() { this.load(); this.setData({ cartCount: util.cartCount() }); },
   goCart: util.goCart,
   load() {
@@ -35,15 +35,22 @@ Page({
       }
     });
   },
+  // 未处理订单数：入口上挂红角标，店长/店员打开小程序一眼看到还有几单没接
+  loadPending() {
+    api.call('order.pending').then(r => {
+      this.setData({ pending: (r && r.ok !== false && Number(r.pending)) || 0 });
+    }).catch(() => {});
+  },
   render(u) {
+    const showMerchant = !!(u.isAdmin || isAdminPhone(u));
     this.setData({
       user: u,
       balanceText: (Math.floor(u.balance * 100) / 100).toFixed(2) + '元',
       points: u.points || 0,
       couponCount: util.couponCount(u),
       // 仅管理员可见商家管理：云端以 superman openid 白名单为准；演示模式按演示账号/商家登录态
-      showMerchant: !!(u.isAdmin || isAdminPhone(u))
-    });
+      showMerchant
+    }, () => { if (showMerchant) this.loadPending(); else this.setData({ pending: 0 }); });
   },
   go(e) { wx.navigateTo({ url: e.currentTarget.dataset.url }); },
 

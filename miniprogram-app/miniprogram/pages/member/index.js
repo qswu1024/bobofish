@@ -27,7 +27,7 @@ Page({
     const renew = !!(u && u.member);
     wx.showModal({
       title: renew ? '续费会员' : '开通会员',
-      content: '本月会员费 ' + this.data.fee + '元，权益：全单' + this.data.discount + '折（最高减' + this.data.maxOff + '元）；生效日起一个月内每周一发 ' + this.data.mon + ' 元、每周三发 ' + this.data.wed + ' 元抵用券（仅对应日期可用，限抵一份券面额内的配菜/饮料），可与88折叠加：先抵扣后打折。确认支付？',
+      content: '本月会员费 ' + this.data.fee + '元，权益：全单' + this.data.discount + '折（最高减' + this.data.maxOff + '元）；生效日起一个月内每周一发 ' + this.data.mon + ' 元、每周三发 ' + this.data.wed + ' 元抵用券（仅对应日期可用，限抵一份券面额内的配菜/饮料），可与' + this.data.discount + '折叠加：先抵扣后打折。确认支付？',
       success: r => {
         if (!r.confirm) return;
         if (this.data.buying) return;

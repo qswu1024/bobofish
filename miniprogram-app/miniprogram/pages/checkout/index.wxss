@@ -79,3 +79,4 @@
 .ps-btn.dis { background: #d8c8b8; }
 .ps-skip { text-align: center; font-size: 24rpx; color: #a08d80; padding: 22rpx 0 0; }
 .f-opt { font-size: 20rpx; color: #a08d80; font-weight: 400; }
+.f-badge { flex-shrink: 0; font-size: 20rpx; color: #fff; background: #e23a2e; border-radius: 20rpx; padding: 4rpx 16rpx; margin-left: 12rpx; }

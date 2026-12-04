@@ -42,6 +42,14 @@ Page({
         couponOffText: o.couponOff > 0 ? '-' + util.fmt(o.couponOff) + (o.couponName ? '（' + o.couponName + '）' : '') : '',
         deductText: o.deduct > 0 ? '-' + util.fmt(o.deduct) : '',
         feeText: o.fee > 0 ? util.fmt(o.fee) : '',
+        packFeeText: o.packFee > 0 ? util.fmt(o.packFee) : '',
+        // 打包费带盒数：商家/顾客一眼看出「2 个大盒 + 2 个米饭盒」是怎么算的
+        packFeeLabel: (() => {
+          const parts = [];
+          if (o.packPot > 0) parts.push('大盒×' + o.packPot);
+          if (o.packRice > 0) parts.push('米饭盒×' + o.packRice);
+          return parts.length ? '打包费（' + parts.join('、') + '）' : '打包费';
+        })(),
         payTypeText: o.payType || (o.paid === false ? '未支付' : ''),
         totalText: util.fmt(o.total || 0),
         needPay: o.paid === false && o.status === '待支付',
@@ -143,6 +151,10 @@ Page({
       }
       if (it.cat === '饮料') { const dk = (menu.drinks || []).find(x => x.name === it.name); return dk ? dk.price : 0; }
       if (it.cat === '套餐') { const pk = (menu.packs || []).find(x => x.name === it.name); return pk ? pk.price : 0; }
+      if (it.cat === '主食' || it.cat === '打包盒') {
+        const ex = (menu.extras || []).find(x => x.name === it.name && (x.cat || '') === it.cat);
+        return ex ? ex.price : 0;
+      }
       return 0;
     };
     getApp().globalData.cart = (o.items || []).map(it => Object.assign({}, it, { price: priceOf(it) }));

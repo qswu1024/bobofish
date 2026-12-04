@@ -45,6 +45,7 @@
   </view>
 
   <view class="tip">「比单点最高可省」默认按锅底最高价自动计算；填写"手动省额"则以手动值为准。删除后顾客端立即不可见。</view>
+  <view class="tip">🔒 充值活动与套餐的保存 / 删除 / 排序均需输入设置密码，防止误操作；密码在云端配置（云函数环境变量 managePwd）</view>
 
   <!-- 套餐编辑弹层 -->
   <view class="mask" wx:if="{{pshow}}" bindtap="pClose"></view>
@@ -53,6 +54,7 @@
     <view class="m-form-row"><text class="fr-label">套餐名称</text><input class="fr-input" value="{{psheet.name}}" data-k="name" bindinput="pF" /></view>
     <view class="m-form-row"><text class="fr-label">折扣价（元）</text><input class="fr-input" type="digit" value="{{psheet.price}}" data-k="price" bindinput="pF" /></view>
     <view class="m-form-row"><text class="fr-label">原价（元）</text><input class="fr-input" type="digit" value="{{psheet.orig}}" data-k="orig" bindinput="pF" /></view>
+    <view class="fr-hint">顾客端「单点价」按当前菜价实时计算，此项仅在系统算不出时兜底</view>
     <view class="m-form-row"><text class="fr-label">角标文字</text><input class="fr-input" value="{{psheet.tag}}" data-k="tag" bindinput="pF" placeholder="如 人气TOP1，留空不显示" /></view>
     <view class="m-form-row col">
       <text class="fr-label">套餐图片（可上传，也可填包内路径）</text>
@@ -82,10 +84,12 @@
     <view class="m-form-row col">
       <text class="fr-label">手动省额（元，留空则自动计算）</text>
       <input class="fr-input" type="digit" value="{{psheet.saveManual}}" data-k="saveManual" bindinput="pF" placeholder="如 7.2" />
+      <view class="fr-hint" wx:if="{{psheet.calcText}}">{{psheet.calcText}}</view>
     </view>
     <view class="m-form-row"><text class="fr-label">{{psheet.soldout ? '已售罄（顾客端不可购买）' : '供应中'}}</text><view class="m-switch {{psheet.soldout ? 'on' : ''}}" bindtap="togPSold"><view class="dot"></view></view></view>
     <view class="m-btn" bindtap="pSave">保存</view>
   </view>
 
   <include src="nav.wxml" />
+  <pwd-dialog id="pwdDialog" />
 </view>

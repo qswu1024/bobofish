@@ -1,11 +1,12 @@
 // 商家订单管理：状态筛选 + 接单/出餐/完成
 const api = require('../../utils/api');
 const util = require('../../utils/util');
+const pwd = require('../../utils/pwd');
 const nav = require('./nav');
 const TABS = ['全部', '待接单', '制作中', '待取餐', '配送中', '已完成', '已退款'];
 
 Page(Object.assign({}, nav, {
-  data: Object.assign(nav.data(), { tabs: TABS, cur: '/pages/merchant/orders', tab: '全部', orders: [], shown: [], loading: true, err: '', errPerm: false }),
+  data: Object.assign(nav.data(), { tabs: TABS, cur: '/pages/merchant/orders', tab: '全部', orders: [], shown: [], pending: 0, loading: true, err: '', errPerm: false }),
   onShow() {
     if (!nav.guard()) return;
     this.setData({ cur: '/pages/merchant/orders' });
@@ -33,11 +34,13 @@ Page(Object.assign({}, nav, {
           title: first ? first.name + ' ×' + first.qty : '订单',
           more: (o.pickupCode ? '取餐码 ' + o.pickupCode + ((o.items || []).length > 1 ? ' · 等' + count + '件' : '') : ((o.items || []).length > 1 ? '等' + count + '件' : '')),
           totalText: util.fmt(o.total || 0),
-          refundable: !!o.paid && ['待接单', '制作中', '待取餐', '配送中', '已完成'].indexOf(o.status) > -1,
+          // 退款涉及资金，只有店长能操作；店员看不到这个按钮（云端 order.refund 也会拦）
+          refundable: !!o.paid && this.data.isOwner && ['待接单', '制作中', '待取餐', '配送中', '已完成'].indexOf(o.status) > -1,
           act: o.status === '待接单' ? '接单' : (o.status === '制作中' ? (o.type === '外送' ? '开始配送' : '出餐') : (o.status === '待取餐' || o.status === '配送中') ? '完成' : '')
         };
       });
-      this.setData({ orders, loading: false });
+      const pending = orders.filter(o => o.status === '待接单').length;
+      this.setData({ orders, pending, loading: false });
       this.filter();
     }).catch(e => this.setData({ loading: false, err: (e && (e.msg || e.errMsg)) || '加载失败，请重试' }));
   },
@@ -59,6 +62,20 @@ Page(Object.assign({}, nav, {
     });
   },
   detail(e) { wx.navigateTo({ url: '/pages/orders/detail?no=' + e.currentTarget.dataset.no + '&m=1' }); },
+  // 店员没有「设置」页，退出登录放在这里
+  logout() {
+    wx.showModal({
+      title: '退出商家管理？',
+      success: r => {
+        if (!r.confirm) return;
+        wx.removeStorageSync('merchantLogged');
+        require('../../utils/role').clear();
+        require('../../utils/pwd').reset();
+        require('../../utils/notify').setRole(''); // 退出后不再响「未处理订单」（下次重新登录/重启再开）
+        wx.redirectTo({ url: '/pages/merchant/login' });
+      }
+    });
+  },
   // 商家退款：微信支付原路退回，余额支付加回余额
   refund(e) {
     const no = e.currentTarget.dataset.no;
@@ -71,15 +88,19 @@ Page(Object.assign({}, nav, {
       confirmColor: '#e4393c',
       success: r => {
         if (!r.confirm) return;
-        wx.showLoading({ title: '退款中', mask: true });
-        api.call('order.refund', { no }).then(res => {
-          wx.hideLoading();
-          if (res && res.ok === false) { wx.showModal({ title: '退款失败', content: res.msg || '请重试', showCancel: false }); return; }
-          wx.showToast({ title: '已退款', icon: 'none' });
-          this.load();
-        }).catch(err => {
-          wx.hideLoading();
-          wx.showModal({ title: '退款失败', content: (err && (err.msg || err.errMsg)) || '网络异常', showCancel: false });
+        // 退单退款直接动钱，必须过设置密码（店员根本没有这个按钮）
+        pwd.confirm(this, { title: '退款 ' + o.totalText, desc: '退单退款需输入设置密码确认' }).then(p => {
+          if (!p) return;
+          wx.showLoading({ title: '退款中', mask: true });
+          api.call('order.refund', { no, byShop: true, pwdToken: p.token }).then(res => {
+            wx.hideLoading();
+            if (res && res.ok === false) { if (res.pwdRequired) pwd.reset(); wx.showModal({ title: '退款失败', content: res.msg || '请重试', showCancel: false }); return; }
+            wx.showToast({ title: '已退款', icon: 'none' });
+            this.load();
+          }).catch(err => {
+            wx.hideLoading();
+            wx.showModal({ title: '退款失败', content: (err && (err.msg || err.errMsg)) || '网络异常', showCancel: false });
+          });
         });
       }
     });

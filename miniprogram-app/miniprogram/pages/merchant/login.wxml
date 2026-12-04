@@ -10,10 +10,15 @@
       <input class="inp" password placeholder="登录口令" value="{{pwd}}" bindinput="onPwd" />
     </view>
     <view class="btn" bindtap="login">登 录</view>
-    <view class="tip">仅限授权手机号登录 · 演示：13349117787 / 198973</view>
+    <view class="tip">
+      <view>演示账号（口令均为 198973）</view>
+      <view class="tip-l"><text class="tip-k">店长</text>13349117787 · 全部功能</view>
+      <view class="tip-l"><text class="tip-k">店员</text>13500001111 · 仅订单 / 菜品 / 配菜柜</view>
+      <view class="tip-l"><text class="tip-k">密码</text>营销/会员/退款保存时输入 888888</view>
+    </view>
   </block>
   <block wx:else>
-    <view class="btn" bindtap="login">管理员身份验证</view>
-    <view class="tip">以微信 openid 在云端管理员名单（superman）中验证，仅管理员可进入</view>
+    <view class="btn" bindtap="login">商家身份验证</view>
+    <view class="tip">按微信 openid 在云端名单中验证：superman = 店长（全部功能），staff = 店员（仅订单 / 菜品 / 配菜柜）</view>
   </block>
 </view>

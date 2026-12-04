@@ -1,6 +1,12 @@
 <view class="page">
+  <!-- 店员：只有订单/菜品/配菜柜三个界面，身份与退出放这里 -->
+  <view class="staff-bar" wx:if="{{!isOwner}}">
+    <text class="sb-t">店员 · 仅订单 / 菜品 / 配菜柜</text>
+    <text class="sb-out" bindtap="logout">退出</text>
+  </view>
+
   <scroll-view scroll-x class="tabs">
-    <view wx:for="{{tabs}}" wx:key="*this" class="tab {{tab === item ? 'on' : ''}}" data-t="{{item}}" bindtap="pick">{{item}}</view>
+    <view wx:for="{{tabs}}" wx:key="*this" class="tab {{tab === item ? 'on' : ''}}" data-t="{{item}}" bindtap="pick">{{item}}<text class="tab-badge" wx:if="{{item === '待接单' && pending > 0}}">{{pending}}</text></view>
   </scroll-view>
 
   <view wx:if="{{loading}}" class="empty">加载中…</view>
@@ -14,7 +20,12 @@
   <block wx:else>
     <view class="ocard" wx:for="{{shown}}" wx:key="no">
       <view class="oc-head" data-no="{{item.no}}" bindtap="detail">
-        <text class="oc-no">{{item.no}} · {{item.type}}<text wx:if="{{item.tableNo}}"> · 桌{{item.tableNo}}</text></text>
+        <view class="oc-left">
+          <text class="oc-no">{{item.no}}</text>
+          <text class="oc-tag">{{item.type}}</text>
+          <!-- 堂食订单的桌号：红底大字，后厨/服务员扫一眼就能送到哪桌 -->
+          <text wx:if="{{item.tableNo}}" class="oc-table">桌 {{item.tableNo}}</text>
+        </view>
         <text class="oc-status">{{item.status}}</text>
       </view>
       <view class="oc-body" data-no="{{item.no}}" bindtap="detail">
@@ -32,4 +43,5 @@
   </block>
 
   <include src="nav.wxml" />
+  <pwd-dialog id="pwdDialog" />
 </view>

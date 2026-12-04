@@ -11,6 +11,12 @@
 </view>
 
 <view class="page" wx:else>
+  <!-- 堂食桌号：扫码下单时自动带入，顾客一眼核对是否送对桌 -->
+  <view class="table-hd" wx:if="{{o.tableNo}}">
+    <text class="th-l">🍽️ 堂食</text>
+    <text class="th-n">桌 {{o.tableNo}}</text>
+  </view>
+
   <!-- 取餐码（堂食/自提）：未支付不展示，避免拿没付钱的码去取餐 -->
   <view class="pick-code" wx:if="{{o.pickupCode && o.paid !== false}}">
     <view class="pc-l">
@@ -68,6 +74,7 @@
     <view class="row" wx:if="{{memberOffText}}"><text>会员优惠</text><text class="v red">{{memberOffText}}</text></view>
     <view class="row" wx:if="{{deductText}}"><text>积分抵扣</text><text class="v red">{{deductText}}</text></view>
     <view class="row" wx:if="{{feeText}}"><text>配送费</text><text class="v">{{feeText}}</text></view>
+    <view class="row" wx:if="{{packFeeText}}"><text>{{packFeeLabel}}</text><text class="v">{{packFeeText}}</text></view>
     <view class="row total"><text>实付</text><text class="v red">{{totalText}}</text></view>
   </view>
 

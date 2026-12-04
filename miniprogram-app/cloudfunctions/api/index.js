@@ -1,4 +1,5 @@
 // 云函数 api —— 统一业务入口（action 路由）
+const crypto = require('crypto');
 const cloud = require('wx-server-sdk');
 cloud.init({ env: cloud.DYNAMIC_CURRENT_ENV });
 const db = cloud.database();
@@ -9,25 +10,187 @@ const wxpay = require('./pay.js');
 const PAY = wxpay.PAY;
 const PAY_TIMEOUT = PAY.TIMEOUT_MIN * 60 * 1000;
 
-// ===== 商家管理：管理员 openid 白名单 =====
-// 来源：云函数配置中的环境变量 superman（多个管理员 openid 以英文逗号 "," 分割）
-// 所有管理接口均按调用者 openid 逐一验证；客户端 token 仅作页面展示用，不作为鉴权依据
-function adminOpenids() {
-  return String(process.env.superman || '').split(/[,，\s]+/).map(s => s.trim()).filter(Boolean);
+// ===== 商家管理：两级权限（店长 / 店员）=====
+// 店长 owner：环境变量 superman 里的 openid（英文逗号分隔）→ 后台全部功能
+// 店员 staff：环境变量 staff 里的 openid（英文逗号分隔）→ 仅「订单 / 菜品 / 配菜柜」
+// 所有管理接口都按调用者 openid 现算角色；客户端存的角色只用于导航与展示，不作为鉴权依据
+function openidList(name) {
+  return String(process.env[name] || '').split(/[,，\s]+/).map(s => s.trim()).filter(Boolean);
 }
-function isAdmin(openid) { return adminOpenids().indexOf(openid) > -1; }
+function adminOpenids() { return openidList('superman'); }
+function staffOpenids() { return openidList('staff'); }
+const ROLE_NAME = { owner: '店长', staff: '店员' };
+// 名单里也可以直接填「手机号」：老板不用追着店员要 openid
+// 手机号 → openid 的映射按需查库并缓存 5 分钟（名单一改缓存键就变，立即重新解析）
+const phoneRoleCache = {};   // openid -> 'owner' | 'staff'
+let phoneRoleKey = '';       // 当前缓存对应的手机号名单（含角色）
+let phoneRoleAt = 0;
+const PHONE_ROLE_TTL = 5 * 60 * 1000;
+function isPhone(v) { return /^1\d{10}$/.test(String(v)); }
+function phoneRoleEntries() {
+  return adminOpenids().filter(isPhone).map(p => 'owner:' + p)
+    .concat(staffOpenids().filter(isPhone).map(p => 'staff:' + p));
+}
+async function hydratePhoneRoles() {
+  const entries = phoneRoleEntries();
+  const key = entries.join(',');
+  if (key === phoneRoleKey && Date.now() - phoneRoleAt < PHONE_ROLE_TTL) return;
+  Object.keys(phoneRoleCache).forEach(k => delete phoneRoleCache[k]);
+  phoneRoleKey = key;
+  phoneRoleAt = Date.now();
+  if (!entries.length) return;
+  const phones = entries.map(e => e.split(':')[1]);
+  try {
+    const r = await db.collection(COL.users).where({ phone: _.in(phones) }).limit(100).get();
+    r.data.forEach(u => {
+      if (!u.openid || !u.phone) return;
+      phoneRoleCache[u.openid] = adminOpenids().indexOf(u.phone) > -1 ? 'owner'
+        : (staffOpenids().indexOf(u.phone) > -1 ? 'staff' : '');
+      if (!phoneRoleCache[u.openid]) delete phoneRoleCache[u.openid];
+    });
+  } catch (e) {
+    phoneRoleAt = 0; // 查库失败下次重新来
+  }
+}
+// ===== 店长在小程序内添加的店员（集合 staffs）=====
+// 老板不用再跑云开发控制台改环境变量：商家端「设置 → 店员管理」直接加手机号即可，
+// 效果与上面 superman / staff 两个名单等效。集合里的记录按 openid + 手机号两条线识别：
+//   · 加的时候手机号已在小程序里授权过 → 顺手把 openid 记下来，换手机号也不掉权限
+//   · 还没授权 → 店员自己打开小程序授权手机号后自动认出来
+// roleOf 是同步判定（到处都在用），所以名单按 30 秒 TTL 缓存在实例内存里；
+// 店长增删改时立即清缓存，本实例下一次调用就生效，多实例最迟 30 秒。
+const roster = { openids: {}, at: 0, count: 0 };
+const ROSTER_TTL = 30 * 1000;
+const STAFF_MAX = 20;   // 一家店最多 20 个店员，防止列表被灌爆
+async function hydrateStaffRoster() {
+  if (Date.now() - roster.at < ROSTER_TTL) return;
+  roster.at = Date.now();  // 先占位：并发调用不重复查库
+  try {
+    await ensureCollection(COL.staffs);
+    const r = await db.collection(COL.staffs).limit(100).get();
+    const ids = {};
+    const phones = [];
+    let count = 0;
+    r.data.forEach(s => {
+      if (s.enable === false) return;      // 停用的店员不参与角色判定
+      count++;
+      if (s.openid) ids[s.openid] = true;
+      if (isPhone(s.phone)) phones.push(s.phone);
+    });
+    // 手机号 → openid：店员在小程序里授权过手机号就能直接认出来
+    if (phones.length) {
+      const u = await db.collection(COL.users).where({ phone: _.in(phones) }).limit(100).get();
+      u.data.forEach(x => { if (x.openid) ids[x.openid] = true; });
+    }
+    Object.keys(roster.openids).forEach(k => delete roster.openids[k]);
+    Object.assign(roster.openids, ids);
+    roster.count = count;
+  } catch (e) {
+    roster.at = 0;  // 查库失败：下次调用重试，不要把空名单缓存 30 秒
+  }
+}
+function roleOf(openid) {
+  if (!openid) return '';
+  if (adminOpenids().indexOf(openid) > -1) return 'owner';  // 店长优先（同时配在两个名单里按店长算）
+  if (staffOpenids().indexOf(openid) > -1) return 'staff';
+  if (roster.openids[openid]) return 'staff';               // 店长在小程序内添加的店员
+  return phoneRoleCache[openid] || '';                      // 名单里填的是手机号时按当前微信绑定的手机号匹配
+}
+function isAdmin(openid) { return roleOf(openid) !== ''; }      // 后台任一角色（店长 / 店员）
+function isOwner(openid) { return roleOf(openid) === 'owner'; } // 店长专属：营销/设置/会员/桌码/统计/退款
+const NO_ADMIN = { ok: false, msg: '无商家权限' };
+const NO_OWNER = { ok: false, msg: '仅店长可操作（当前为店员）' };
+
+// ===== 设置密码：营销 / 会员 / 退单退款 保存前二次确认 =====
+// 密码来源：云函数环境变量 managePwd（只在云端，顾客端接口永不返回）
+// 校验通过后下发 5 分钟短期凭证（HMAC-SHA256 签名，密钥即该密码），敏感接口凭凭证放行：
+//   既不把明文密码存在本地缓存，也不用每点一次保存就重输一遍
+const PWD_TTL = 5 * 60 * 1000;
+function managePwd() { return String(process.env.managePwd || '').trim(); }
+function signPwd(openid, exp) {
+  return crypto.createHmac('sha256', managePwd()).update(openid + '|' + exp).digest('hex').slice(0, 32);
+}
+function makePwdToken(openid, exp) { return exp + '.' + signPwd(openid, exp); }
+// 返回值 ok=false 时直接作为接口响应返回
+function checkPwd(data, openid) {
+  const pwd = managePwd();
+  // 未配置密码：放行，避免把店主锁在门外（debug.whoami 会提示未配置）
+  if (!pwd) return { ok: true, skipped: true };
+  const raw = String((data && data.pwdToken) || '');
+  if (raw) {
+    const idx = raw.indexOf('.');
+    const exp = Number(raw.slice(0, idx));
+    const sig = raw.slice(idx + 1);
+    if (exp > Date.now() && sig && signPwd(openid, exp) === sig) return { ok: true };
+  }
+  // 也接受直接带明文密码（首次校验 / 老客户端兼容）
+  if (String((data && data.managePwd) || '') === pwd) return { ok: true };
+  return { ok: false, msg: '设置密码错误或已过期，请重新输入', pwdRequired: true };
+}
 
 const COL = {
   store: 'settings', users: 'users', guodi: 'guodi', zones: 'zones', drinks: 'drinks',
   packs: 'packs', banners: 'banners', notices: 'notices', orders: 'orders',
   pointlogs: 'pointlogs', rechargelogs: 'rechargelogs', invites: 'invites', addresses: 'addresses', balancelogs: 'balancelogs',
-  payorders: 'payorders'
+  payorders: 'payorders', tables: 'tables', extras: 'extras', staffs: 'staffs'
 };
 
 function moneyFloor(v) {
   const cents = Math.floor(Math.round(v * 1000) / 10);
   return cents / 100;
 }
+/* 打包盒单价：未配置时按默认 2 元 / 1 元（与小程序端 PACK_FEE_DEFAULT 一致），商家填 0 = 不收 */
+function packPrice(v, d) {
+  if (v === undefined || v === null || v === '') return d;
+  const n = Number(v);
+  return isFinite(n) && n > 0 ? n : 0;
+}
+/* 打包盒计数（只对自提/外送计费，堂食不收）：
+   每口锅 1 个大盒 —— 套餐按 calc.pot 算（双锅套餐 = 2 个）；
+   每份米饭 1 个米饭盒 —— 米饭份数 = 锅底「含主食·X 份米饭」的 X + 单点米饭份数（套餐自带米饭不收小盒）。
+   与小程序端 utils/util.js 的 packBoxesOf 同口径 */
+function packRiceCount(items) {
+  let n = 0;
+  (items || []).forEach(it => {
+    const qty = Number(it.qty) || 0;
+    if (it.cat === '锅底') {
+      const spec = String(it.spec || '');
+      const m = spec.match(/(\d+)\s*份米饭/);
+      n += (m ? Number(m[1]) : (/米饭/.test(spec) ? 1 : 0)) * qty;
+    } else if (it.cat === '主食' && /米饭/.test(it.name || '')) {
+      n += qty;
+    }
+  });
+  return n;
+}
+function packPotCount(items, packs) {
+  let pot = 0;
+  (items || []).forEach(it => {
+    const qty = Number(it.qty) || 0;
+    if (it.cat === '锅底') pot += qty;
+    else if (it.cat === '套餐') {
+      const p = (packs || []).find(x => x.name === it.name);
+      const k = p && p.calc && Number(p.calc.pot) > 0 ? Number(p.calc.pot) : 1;
+      pot += k * qty;
+    }
+  });
+  return pot;
+}
+
+// 桌号规范化：与小程序端 utils/table.js 的 norm() 同一口径
+// 顾客手填「桌 A12」「a 12」都归一到「A12」，商家端列表才不会有十几种写法
+function normTable(v) {
+  let s = String(v == null ? '' : v).trim();
+  s = s.replace(/[\uFF01-\uFF5E]/g, ch => String.fromCharCode(ch.charCodeAt(0) - 0xFEE0)).replace(/\u3000/g, ' ');
+  s = s.replace(/^(桌号|桌位|桌子|桌|table|no\.?)\s*/i, '');
+  s = s.replace(/\s+/g, '').replace(/[，,。.；;、:：]+$/g, '');
+  s = s.replace(/[^0-9A-Za-z\u4e00-\u9fa5\-]/g, '');
+  return s.slice(0, 10).toUpperCase();
+}
+
+// 桌号能不能生成小程序码：微信 scene 只支持数字/大小写字母和部分符号（!#$&'()*+,/:;=?@-._~），
+// 中文、空格一律不支持。提前拦下来，别让商家看到 -604101 这种天书
+const TABLE_NO_QR_OK = /^[0-9A-Za-z_-]{1,10}$/;
 
 // 集合兜底：老环境升级时可能缺新建的集合（如 payorders），
 // 首次访问自动补建，避免整条支付链路直接 500。
@@ -53,9 +216,22 @@ async function getStore() {
   const r = await db.collection(COL.store).doc('store').get().catch(() => null);
   return r ? r.data : null;
 }
+// 营销规则默认值：与小程序端 utils/util.js 的 RULES_DEFAULT 保持完全一致。
+// 缺字段/商家把某项清空时按默认算，避免 undefined 参与运算变成 NaN 或两边各算一套
+const RULES_DEFAULT = {
+  earnPerYuan: 1, pointsPerYuan: 100, maxDeductRatio: 50,
+  newUserCoupon: 10, inviterPoints: 100,
+  discount: 88, maxOff: 5, fee: 8, mon: 3, wed: 5, rcOn: false, rcTiers: []
+};
 async function getRules() {
   const r = await db.collection(COL.store).doc('rules').get().catch(() => null);
-  return r ? r.data : null;
+  return Object.assign({}, RULES_DEFAULT, (r && r.data) || {});
+}
+// 会员是否在有效期内：member 只是「开通过」的标记，到期不会自动置 false，必须以 memberExp 为准
+function memberValid(u) {
+  if (!u || !u.member) return false;
+  if (!u.memberExp) return true;
+  return String(u.memberExp) >= dateStrOf(new Date());
 }
 async function getUser(openid) {
   const r = await db.collection(COL.users).where({ openid }).get();
@@ -64,14 +240,18 @@ async function getUser(openid) {
 // 以微信 openID 为唯一标识自动创建账号（首次访问静默注册，手机号后续绑定）
 async function createUser(openid, data) {
   data = data || {};
+  const rules = await getRules();
+  const nbs = newbieCoupons(rules);
   const u = {
     openid, phone: data.phone || '', nick: data.nick || '微信用户',
     points: 0, balance: 0, member: false, memberExp: '',
-    coupons: data.phone ? 1 : 0, invited: 0, code: memberCode(), total: 0,
-    couponList: [Object.assign({}, NEWBIE_COUPON)],
+    coupons: nbs.length, invited: 0, code: memberCode(), total: 0,
+    couponList: nbs, nbIssued: nbs.length > 0,
     createTime: nowStr()
   };
-  await db.collection(COL.users).add({ data: u });
+  const add = await db.collection(COL.users).add({ data: u });
+  // 把 _id 带回对象：调用方随后用 doc(u._id).update 补手机号/补券，缺 _id 会写不进去
+  u._id = add && add._id;
   return u;
 }
 function memberCode() {
@@ -100,8 +280,68 @@ function buildCoupons(rules, from, until) {
   }
   return list;
 }
-// 新人体验券：新注册用户一张，下单立抵 5 元（可与套餐同用，不抵套餐费用），不限日期
-const NEWBIE_COUPON = { id: 'newbie', amt: 5, wd: 0, date: '', used: false };
+// 新人券：堂食 / 自提 / 外送 各一张（每张可抵一单），套餐不参与优惠（只抵非套餐商品），每单限用一张
+// 面额取商家后台「新人券（元）」：0 = 停止发放；未配置/非法值回落 10 元；上限 100 元防误填
+const NEWBIE_COUPON_DEFAULT = 10;
+const NEWBIE_COUPON_MAX = 100;
+const NEWBIE_SCOPES = [
+  { id: 'nb_dine', scope: '堂食' },
+  { id: 'nb_pick', scope: '自提' },
+  { id: 'nb_deliver', scope: '外送' }
+];
+function newbieAmt(rules) {
+  const v = Number(rules && rules.newUserCoupon);
+  if (!isFinite(v) || v < 0) return NEWBIE_COUPON_DEFAULT; // 没配过（老店铺）按 10 元
+  return Math.min(moneyFloor(v), NEWBIE_COUPON_MAX);      // 配 0 就是不发
+}
+// 有效期「领取后一个月内」：加一个自然月（1/31 → 2/28），按东八区取日期
+function monthLaterStr(base) {
+  const t = (base instanceof Date ? base.getTime() : Number(base) || Date.now()) + 8 * 3600 * 1000;
+  const d = new Date(t);
+  const y = d.getUTCFullYear(), n = d.getUTCMonth(), day = d.getUTCDate();
+  const tm = (n + 1) % 12, ty = y + (n + 1 > 11 ? 1 : 0);
+  const lastDay = new Date(Date.UTC(ty, tm + 1, 0)).getUTCDate();
+  const p = x => (x < 10 ? '0' + x : '' + x);
+  return ty + '-' + p(tm + 1) + '-' + p(Math.min(day, lastDay));
+}
+function newbieCoupons(rules, base) {
+  const amt = newbieAmt(rules);
+  if (!amt) return [];
+  const exp = monthLaterStr(base);
+  return NEWBIE_SCOPES.map(s => ({ id: s.id, amt, wd: 0, date: '', exp, scope: s.scope, used: false }));
+}
+// 发放/迁移：每人只发一次（用掉或过期都不再补发）。
+// 老数据只有一张通用 newbie 券：未使用的按原面额拆成三张分场景券，有效期从今天起一个月
+function ensureNewbie(u, rules) {
+  if (!u) return false;
+  const list = u.couponList = u.couponList || [];
+  const legacy = list.find(c => c.id === 'newbie');
+  if (legacy) {
+    list.splice(list.indexOf(legacy), 1);
+    const amt = newbieAmt(rules) || Number(legacy.amt) || 0; // 面额以后台当前配置为准，停发时保留原面额
+    if (!legacy.used && amt > 0) newbieCoupons({ newUserCoupon: amt }).forEach(c => list.push(c));
+    u.nbIssued = true;
+    return true;
+  }
+  if (u.nbIssued) return false;
+  const fresh = newbieCoupons(rules);
+  if (!fresh.length) return false;
+  fresh.forEach(c => { if (!list.some(x => x.id === c.id)) list.push(c); });
+  u.nbIssued = true;
+  return true;
+}
+// 未使用的新人券面额跟随后台最新配置：后台改成 10 元，老用户手里的 5 元券不会继续显示 5 元
+// 已使用的不动（订单已经按当时面额结算过）；有效期不随配置变动而延长
+function syncNewbie(u, rules) {
+  const amt = newbieAmt(rules);
+  if (!amt || !u) return false;
+  let changed = false;
+  (u.couponList || []).forEach(c => {
+    if (c.used || !(c.id === 'newbie' || /^nb_/.test(c.id))) return;
+    if (c.amt !== amt) { c.amt = amt; changed = true; }
+  });
+  return changed;
+}
 // 会员券持续补发：会员有效期内，每个生效周期覆盖未来一个月（至多到会员到期日）的周一/周三券，保留已用标记
 function ensureCoupons(rules, u) {
   if (!u.member || !u.memberExp) return false;
@@ -168,9 +408,9 @@ async function grantMember(openid) {
   const cap = new Date(); cap.setDate(cap.getDate() + 30);
   const until = base < cap ? base : cap;
   const list = u.couponList = u.couponList || [];
-  if (!list.some(c => c.id === 'newbie')) list.push(Object.assign({}, NEWBIE_COUPON));
+  ensureNewbie(u, rules); // 存量用户补发新人三张券（只发一次）
   buildCoupons(rules, new Date(), until).forEach(c => { if (!list.some(x => x.id === c.id)) list.push(c); });
-  await db.collection(COL.users).doc(u._id).update({ data: { member: true, memberExp: exp, couponList: list } });
+  await db.collection(COL.users).doc(u._id).update({ data: { member: true, memberExp: exp, couponList: list, nbIssued: !!u.nbIssued } });
   return { memberExp: exp, fee: rules.fee };
 }
 
@@ -537,6 +777,49 @@ async function refundOrder(openid, no, byAdmin) {
   return { ok: true, refundAmount, wxRefunded, balanceRefund, user: await getUser(o.openid) };
 }
 
+// ===== 桌码：小程序码生成 =====
+// scene 只能是 32 字符内的自定义串，这里固定 t=桌号，点餐页启动时解析（见 miniprogram/app.js）
+// 生成后上传云存储并缓存 fileID 到 tables 表，同一桌只生成一次
+const TABLE_QR_PAGE = 'pages/menu/index';
+async function makeTableQr(no) {
+  if (!cloud.openapi || !cloud.openapi.wxacode || !cloud.openapi.wxacode.getUnlimited) {
+    throw new Error('当前云函数版本不支持生成小程序码，请升级 wx-server-sdk 或改用控制台生成');
+  }
+  if (!TABLE_NO_QR_OK.test(no)) {
+    throw new Error('桌号「' + no + '」不能生成小程序码：微信只支持字母、数字、下划线、短横线（如 A1、B12），不支持中文或空格');
+  }
+  // 开发/体验版调试：云函数环境变量 TABLE_QR_ENV=trial（或 develop）；不配默认正式版 release
+  const envVersion = String(process.env.TABLE_QR_ENV || 'release');
+  const scene = 't=' + no;
+  if (scene.length > 32) throw new Error('桌号过长（scene 上限 32 字符）');
+  const r = await cloud.openapi.wxacode.getUnlimited({
+    scene,
+    page: TABLE_QR_PAGE,
+    checkPath: false, // 不校验页面是否已发布，避免未上线时一直报 41030
+    envVersion,
+    width: 430
+  });
+  const buf = r && (r.buffer || (r.data && r.data.buffer));
+  if (!buf) throw new Error(JSON.stringify(r || {}));
+  const up = await cloud.uploadFile({ cloudPath: 'qrcode/table_' + no + '.png', fileContent: buf });
+  // 除了 fileID，也把图片内容带回去：客户端读云存储常被存储权限规则拦住（云函数上传的文件没有 openid 归属），
+  // 前端拿到 base64 直接写本地文件，预览/保存都不再依赖 downloadFile
+  return { fileID: up.fileID, base64: Buffer.from(buf).toString('base64') };
+}
+
+// 老数据只有 fileID 时的兜底：服务端自己读云存储（不受客户端权限规则影响）再转 base64
+async function qrBase64Of(fileID) {
+  if (!fileID) return '';
+  try {
+    const f = await cloud.downloadFile({ fileID });
+    const buf = f && f.fileContent;
+    return buf ? Buffer.from(buf).toString('base64') : '';
+  } catch (e) {
+    console.warn('[qr] 读取已生成桌码失败', fileID, e && (e.errMsg || e.message));
+    return '';
+  }
+}
+
 exports.main = async (event) => {
   // 支付结果回调走这里：微信侧调用不带 action，必须最先拦截，否则会落到 default 分支
   if (isPayNotify(event)) return handlePayNotify(event);
@@ -545,6 +828,10 @@ exports.main = async (event) => {
   const { action, data = {} } = event;
 
   try {
+    // 店长 / 店员名单里填手机号时，先解析成 openid（有 5 分钟缓存，未配手机号时零开销）
+    await hydratePhoneRoles();
+    // 店长在小程序内添加的店员（集合 staffs，30 秒缓存）
+    await hydrateStaffRoster();
     switch (action) {
 
     /* ================= 用户 ================= */
@@ -554,13 +841,14 @@ exports.main = async (event) => {
         // openID 唯一标识：无账号则自动创建
         u = await createUser(OPENID, data);
       } else if (data.phone && !u.phone) {
-        u.phone = data.phone; u.coupons = (u.coupons || 0) + 1; // 首次授权手机号送新人券
-        // 新注册用户发放新人体验券（兼容存量用户）
+        u.phone = data.phone; // 首次授权手机号：补齐资料
+        // 新人三张券（堂食/自取/外送各一张）补发，兼容存量用户
         const list = u.couponList = u.couponList || [];
-        if (!list.some(c => c.id === 'newbie')) list.push(Object.assign({}, NEWBIE_COUPON));
-        await db.collection(COL.users).doc(u._id).update({ data: { phone: u.phone, coupons: u.coupons, couponList: list } });
+        if (ensureNewbie(u, await getRules())) u.coupons = list.filter(c => !c.used).length;
+        await db.collection(COL.users).doc(u._id).update({ data: { phone: u.phone, coupons: u.coupons, couponList: list, nbIssued: !!u.nbIssued } });
+        roster.at = 0;  // 刚补上手机号：店员管理里可能正好是这个号，下次调用重新解析
       }
-      return { ok: true, user: u, isAdmin: isAdmin(OPENID) };
+      return { ok: true, user: u, isAdmin: isAdmin(OPENID), role: roleOf(OPENID) };
     }
     case 'user.bindPhone': {
       // 首次授权绑定：手机号（微信 getPhoneNumber 云端 getOpenData 解密）+ 昵称
@@ -581,20 +869,26 @@ exports.main = async (event) => {
       await db.collection(COL.users).doc(u._id).update({ data: upd });
       u.phone = phone;
       if (data.nick) u.nick = upd.nick;
-      return { ok: true, user: u, isAdmin: isAdmin(OPENID) };
+      // 名单里配的是手机号时：刚绑完手机号立即重算一次，店员当次就能拿到身份（不用等 5 分钟缓存）
+      if (phoneRoleEntries().length) { phoneRoleAt = 0; await hydratePhoneRoles(); }
+      // 店员管理（staffs 集合）里如果正好是这个手机号，也要立刻认出来（不用等 30 秒）
+      roster.at = 0;
+      await hydrateStaffRoster();
+      return { ok: true, user: u, isAdmin: isAdmin(OPENID), role: roleOf(OPENID) };
     }
     case 'user.get': {
       let u = await getUser(OPENID);
       if (!u) u = await createUser(OPENID, data); // 首次访问自动建号，返回新账号信息
       let ch = false;
       if (u) {
-        // 新人体验券补发（兼容存量用户） + 会员券有效期内按生效周期持续补发
-        if (!(u.couponList || []).some(c => c.id === 'newbie')) { (u.couponList = u.couponList || []).push(Object.assign({}, NEWBIE_COUPON)); ch = true; }
         const rules = await getRules();
+        // 新人三张券（堂食/自取/外送各一张，领取后一个月内有效）补发 + 会员券按生效周期补发
+        if (ensureNewbie(u, rules)) ch = true;
+        if (syncNewbie(u, rules)) ch = true; // 后台改面额后，未使用的券同步
         if (ensureCoupons(rules, u)) ch = true;
-        if (ch) await db.collection(COL.users).doc(u._id).update({ data: { couponList: u.couponList } });
+        if (ch) await db.collection(COL.users).doc(u._id).update({ data: { couponList: u.couponList, nbIssued: !!u.nbIssued } });
       }
-      return { ok: true, user: u, isAdmin: isAdmin(OPENID) };
+      return { ok: true, user: u, isAdmin: isAdmin(OPENID), role: roleOf(OPENID) };
     }
     case 'user.buyMember': {
       // 兼容旧调用：仅模拟支付模式下允许直接开通，避免客户端绕过支付白嫖会员
@@ -605,22 +899,58 @@ exports.main = async (event) => {
 
     /* ================= 菜单/门店 ================= */
     case 'menu.get': {
-      const [store, rules, guodi, zones, drinks, packs, banners, notices] = await Promise.all([
+      const [store, rules, guodi, zones, drinks, packs, banners, notices, extras] = await Promise.all([
         getStore(), getRules(),
         db.collection(COL.guodi).orderBy('sort', 'asc').get(),
         db.collection(COL.zones).orderBy('zone', 'asc').get(),
         db.collection(COL.drinks).get(),
         db.collection(COL.packs).get(),
         db.collection(COL.banners).orderBy('sort', 'asc').get(),
-        db.collection(COL.notices).get()
+        db.collection(COL.notices).get(),
+        // 主食（米饭）/ 打包盒：单独一类加购项，价格与售罄状态同样由服务端为准
+        db.collection(COL.extras).get().catch(() => ({ data: [] }))
       ]);
       packs.data.sort((a, b) => (a.sort || 0) - (b.sort || 0)); // 活动套餐按商家排序展示
       return { ok: true, store: store.data || store, rules: rules.data || rules,
         guodi: guodi.data, zones: zones.data, drinks: drinks.data,
-        packs: packs.data, banners: banners.data, notices: notices.data };
+        packs: packs.data, banners: banners.data, notices: notices.data, extras: extras.data || [] };
+    }
+    case 'menu.seedExtras': {
+      // 一键补种：老环境漏跑 init 时，extras 集合可能不存在或是空的，
+      // 顾客端点餐页就会“看不到米饭 / 打包盒”。店长在「菜品 → 主食/打包」点一下即可写入，幂等。
+      if (!isAdmin(OPENID)) return NO_ADMIN;
+      if (!isOwner(OPENID)) return NO_OWNER;
+      const seedRows = (require('./seed.js').extras || []);
+      let has = [];
+      try {
+        const r = await db.collection(COL.extras).get();
+        has = r.data || [];
+      } catch (e) {
+        // 集合不存在：先建出来，否则 add 会报 -502005
+        try { await db.createCollection(COL.extras); } catch (e2) {}
+      }
+      let added = 0, existed = 0;
+      for (const raw of seedRows) {
+        const dup = has.find(x => x.name === raw.name && (x.cat || '') === (raw.cat || ''));
+        if (dup) { existed++; continue; }
+        const doc = Object.assign({}, raw);
+        delete doc._id;
+        try { await db.collection(COL.extras).add({ data: doc }); added++; } catch (e) {}
+      }
+      return { ok: true, added, existed, total: seedRows.length,
+        msg: '已写入 ' + added + ' 项' + (existed ? '，跳过已存在 ' + existed + ' 项' : '') };
     }
     case 'menu.saveDish': {
-      if (!isAdmin(OPENID)) return { ok: false, msg: '无商家权限' };
+      if (!isAdmin(OPENID)) return NO_ADMIN;
+      const KINDS = ['guodi', 'drinks', 'packs', 'banners', 'extras'];
+      if (KINDS.indexOf(data.kind) < 0) return { ok: false, msg: '非法类型' };
+      // 店员只能维护菜品（锅底/饮料/主食与打包盒）；活动套餐、首页 banner 属于营销，仅店长
+      if (!isOwner(OPENID) && ['guodi', 'drinks', 'extras'].indexOf(data.kind) < 0) return NO_OWNER;
+      // 营销内容（套餐 / banner）改动需要设置密码
+      if (['packs', 'banners'].indexOf(data.kind) > -1) {
+        const p = checkPwd(data, OPENID);
+        if (!p.ok) return p;
+      }
       const { kind, item } = data; // kind: guodi/drinks/packs/banners
       const doc = Object.assign({}, item);
       const kid = doc._id;
@@ -639,7 +969,10 @@ exports.main = async (event) => {
     }
     case 'menu.sortPacks': {
       // 活动套餐排序：order 为 _id/id 顺序数组，按顺序写入 sort
-      if (!isAdmin(OPENID)) return { ok: false, msg: '无商家权限' };
+      if (!isAdmin(OPENID)) return NO_ADMIN;
+      if (!isOwner(OPENID)) return NO_OWNER;
+      const pSort = checkPwd(data, OPENID);
+      if (!pSort.ok) return pSort;
       const order = data.order || [];
       const all = await db.collection(COL.packs).get();
       for (let i = 0; i < all.data.length; i++) {
@@ -651,15 +984,20 @@ exports.main = async (event) => {
       return { ok: true };
     }
     case 'menu.deleteDish': {
-      if (!isAdmin(OPENID)) return { ok: false, msg: '无商家权限' };
-      const kinds = ['guodi', 'drinks', 'packs', 'banners'];
+      if (!isAdmin(OPENID)) return NO_ADMIN;
+      if (!isOwner(OPENID) && ['guodi', 'drinks', 'extras'].indexOf(data.kind) < 0) return NO_OWNER;
+      if (['packs', 'banners'].indexOf(data.kind) > -1) {
+        const p = checkPwd(data, OPENID);
+        if (!p.ok) return p;
+      }
+      const kinds = ['guodi', 'drinks', 'packs', 'banners', 'extras'];
       if (kinds.indexOf(data.kind) < 0) return { ok: false, msg: '非法类型' };
       if (!data.id) return { ok: false, msg: '缺少 id' };
       await db.collection(COL[data.kind]).doc(data.id).remove();
       return { ok: true };
     }
     case 'menu.saveZone': {
-      if (!isAdmin(OPENID)) return { ok: false, msg: '无商家权限' };
+      if (!isAdmin(OPENID)) return NO_ADMIN;
       const z = data.zone;
       const r = await db.collection(COL.zones).where({ zone: z.zone }).get();
       if (r.data[0]) await db.collection(COL.zones).doc(r.data[0]._id).update({ data: z });
@@ -667,9 +1005,31 @@ exports.main = async (event) => {
       return { ok: true };
     }
     case 'settings.save': {
-      if (!isAdmin(OPENID)) return { ok: false, msg: '无商家权限' };
-      await db.collection(COL.store).doc('store').update({ data: data.store });
-      await db.collection(COL.store).doc('rules').update({ data: data.rules });
+      if (!isAdmin(OPENID)) return NO_ADMIN;
+      if (!isOwner(OPENID)) return NO_OWNER;
+      // 门店基础信息（营业开关/地址/配送）不敏感；规则类（充值档位、会员折扣、券面额）属营销与会员设置，
+      // 改动前必须输入设置密码，防止手滑把 88 折改成 8 折、把 10 元券改成 100 元
+      if (data.rules && Object.keys(data.rules).length) {
+        const p = checkPwd(data, OPENID);
+        if (!p.ok) return p;
+      }
+      // 两个部分各自独立更新：营销页只传 rules、设置页营业开关只传 store，
+      // 以前无条件 update(data.store) 在只传 rules 时会抛 "Cannot convert undefined or null to object"
+      if (data.store && Object.keys(data.store).length) {
+        // 打包盒单价在服务端也夹紧 0–50 元：防止前端输入框被绕过，也防手误填个 100
+        const s = Object.assign({}, data.store);
+        ['packBigFee', 'packRiceFee'].forEach(k => {
+          if (s[k] !== undefined) s[k] = Math.min(Math.max(0, Number(s[k]) || 0), 50);
+        });
+        if (s.deliveryFee !== undefined) s.deliveryFee = Math.max(0, Number(s.deliveryFee) || 0);
+        await db.collection(COL.store).doc('store').update({ data: s });
+      }
+      if (data.rules && Object.keys(data.rules).length) {
+        // 新人券面额在服务端也夹紧 0–100，别指望前端输入框挡住手误
+        const r = Object.assign({}, data.rules);
+        if (r.newUserCoupon !== undefined) r.newUserCoupon = Math.min(Math.max(0, Number(r.newUserCoupon) || 0), 100);
+        await db.collection(COL.store).doc('rules').update({ data: r });
+      }
       return { ok: true };
     }
 
@@ -680,17 +1040,24 @@ exports.main = async (event) => {
       if (!store.open) return { ok: false, msg: '门店已打烊，暂停接单' };
       const u = await getUser(OPENID);
       if (!u) return { ok: false, msg: '请先登录' };
+      // 后台刚改过新人券面额时，按最新面额结算（否则会出现「券包显示10、实抵5」）
+      const nbA = ensureNewbie(u, rules), nbB = syncNewbie(u, rules);
+      if (nbA || nbB) await db.collection(COL.users).doc(u._id).update({ data: { couponList: u.couponList, nbIssued: !!u.nbIssued } });
 
       // 服务端重新计价（不信任前端价格）
-      const [guodi, zones, drinks, packs] = await Promise.all([
+      const [guodi, zones, drinks, packs, extras] = await Promise.all([
         db.collection(COL.guodi).get(), db.collection(COL.zones).get(),
-        db.collection(COL.drinks).get(), db.collection(COL.packs).get()
+        db.collection(COL.drinks).get(), db.collection(COL.packs).get(),
+        db.collection(COL.extras).get().catch(() => ({ data: [] }))
       ]);
+      // 主食（米饭）/ 打包盒：按名称+分类取价（分类决定是主食还是打包盒，同名不同类不串价）
+      const findExtra = it => (extras.data || []).find(x => x.name === it.name && (x.cat || '') === (it.cat || ''));
       // 售罄校验（独立循环，任一售罄即拒绝下单）
       const findSoldName = it => {
         if (it.cat === '锅底') { const g = guodi.data.find(x => x.name === it.name); return g && g.soldout ? g.name : null; }
         if (it.cat === '饮料') { const dk = drinks.data.find(x => x.name === it.name); return dk && dk.soldout ? dk.name : null; }
         if (it.cat === '套餐') { const pk = packs.data.find(x => x.name === it.name); return pk && pk.soldout ? pk.name : null; }
+        if (it.cat === '主食' || it.cat === '打包盒') { const ex = findExtra(it); return ex && ex.soldout ? ex.name : null; }
         if (it.cat === '配菜柜') {
           const z = findZone(zones.data, it);
           if (!z) return null;
@@ -724,6 +1091,9 @@ exports.main = async (event) => {
         } else if (it.cat === '套餐') {
           const pk = packs.data.find(x => x.name === it.name);
           price = pk ? pk.price : 0;
+        } else if (it.cat === '主食' || it.cat === '打包盒') {
+          const ex = findExtra(it);
+          price = ex ? ex.price : 0;
         }
         // 价格兜底：查不到菜品/价格异常一律拒绝，避免伪造条目下 0 元单
         if (it.qty > 0 && (!(price > 0) || it.qty !== Math.floor(it.qty) || it.qty > 99)) {
@@ -751,7 +1121,13 @@ exports.main = async (event) => {
       // 会员 88 折 / 积分抵扣 / 抵用券全部跳过，保证实付恒等于标价（0.01 元），金额可预期
       const isTestOrder = items.some(it => /^支付测试/.test(it.name || ''));
 
-      // 抵用券：会员券（周一/周三）限价抵一份 ≤券面额 配菜/饮料；新人券立抵5元但不抵套餐费用；先抵扣，再按非套餐剩余部分享88折
+      // 一次只能用一张优惠券：客户端只传单个 couponId，这里对多张一起提交直接拒绝（防绕过）
+      if (Array.isArray(data.couponIds) && data.couponIds.filter(Boolean).length > 1) {
+        return { ok: false, msg: '一次只能使用一张优惠券' };
+      }
+
+      // 抵用券：会员券（周一/周三）限价抵一份 ≤券面额 配菜/饮料；新人券立抵面额但不抵套餐
+      // 规则：套餐不参与任何优惠 —— 券只作用于非套餐商品，整单都是套餐时券不可用
       // 注意：这里只做「可用性校验 + 金额试算」，真正核销放到支付成功后的 settleOrder，
       //      否则用户下单不付款也会白扣一张券
       let couponOff = 0, couponName = '';
@@ -760,12 +1136,18 @@ exports.main = async (event) => {
         if (!c || c.used) return { ok: false, msg: '抵用券不可用' };
         const packSub = moneyFloor(items.filter(it => it.cat === '套餐').reduce((s, it) => s + it.price * it.qty, 0));
         const subNoPack = moneyFloor(subtotal - packSub);
+        if (packSub > 0 && subNoPack <= 0) return { ok: false, msg: '套餐不参与优惠，本单仅含套餐，优惠券不可用' };
         if (c.wd === 0) {
-          if (subNoPack <= 0) return { ok: false, msg: '新人体验券不可抵扣套餐费用' }; 
+          // 新人券分场景：堂食/自取/外送各一张，只在对应就餐方式可用；领取后一个月内有效
+          if (c.scope && c.scope !== data.type) return { ok: false, msg: '该券仅限' + c.scope + '订单使用' };
+          if (c.exp && c.exp < dateStrOf(new Date())) return { ok: false, msg: '该新人券已过期（有效期至 ' + c.exp + '）' };
+          if (subNoPack <= 0) return { ok: false, msg: '套餐不参与优惠，优惠券不可用' };
           couponOff = Math.min(c.amt, subNoPack);
-          couponName = '新人体验券';
+          couponName = '新人' + (c.scope === '外送' ? '外卖' : (c.scope || '')) + '券';
         } else {
           if (c.date !== dateStrOf(new Date())) return { ok: false, msg: '抵用券不可用（仅对应周一/周三当天可用）' };
+          // 会员券只发给会员：到期后手上还剩的券不能再用（与小程序端结算页显示口径一致）
+          if (!memberValid(u)) return { ok: false, msg: '会员已到期，会员抵用券不可用' };
           const q = items.filter(it => (it.cat === '配菜柜' || it.cat === '饮料') && it.price <= c.amt);
           if (!q.length) return { ok: false, msg: '订单中没有 ' + c.amt + ' 元及以内的配菜/饮料，抵用券不可用' };
           const best = q.reduce((b, it) => (it.price > b.price ? it : b), q[0]);
@@ -773,11 +1155,12 @@ exports.main = async (event) => {
           couponName = (c.wd === 1 ? '周一' : '周三') + c.amt + '元券（' + best.name + '）';
         }
       }
-      // 会员优惠：88折最高减 maxOff —— 套餐为活动价，不参与会员折扣；券先抵，按非套餐剩余部分打折
+      // 会员优惠：券后余额 88 折，单次最高减 maxOff 元（默认 5 元）
+      // 套餐为活动价不参与：券与折扣都只作用于非套餐商品，基数 = 非套餐小计 − 券抵扣（券已限死不超过非套餐小计）
       let memberOff = 0;
       const subNoPack2 = moneyFloor(items.filter(it => it.cat !== '套餐').reduce((s, it) => s + it.price * it.qty, 0));
-      const noPackRemain = Math.max(0, Math.min(subNoPack2, moneyFloor(subtotal - couponOff)));
-      if (!isTestOrder && u.member && rules.discount > 0 && rules.discount < 100 && noPackRemain > 0) {
+      const noPackRemain = Math.max(0, moneyFloor(subNoPack2 - couponOff));
+      if (!isTestOrder && memberValid(u) && rules.discount > 0 && rules.discount < 100 && noPackRemain > 0) {
         memberOff = Math.min(moneyFloor(noPackRemain * (100 - rules.discount) / 100), rules.maxOff, noPackRemain);
       }
       // 积分抵扣（只校验额度，支付成功后才扣）
@@ -788,7 +1171,15 @@ exports.main = async (event) => {
         deduct = moneyFloor(Math.min(maxByPoints, maxByRule));
       }
       const fee = data.type === '外送' ? store.deliveryFee : 0;
-      const total = moneyFloor(Math.max(0, subtotal - couponOff - memberOff - deduct + fee));
+      // 打包盒：每口锅 1 个大盒、每份米饭 1 个米饭盒，自提 / 外送收取，堂食不收；
+      // 单价由商家设置（store.packBigFee / packRiceFee），与小程序端 util.packFeeOf 同口径
+      const packBox = data.type === '堂食'
+        ? { pot: 0, rice: 0 }
+        : { pot: packPotCount(items, packs.data), rice: packRiceCount(items) };
+      const packBig = packPrice(store.packBigFee, 2);
+      const packRice = packPrice(store.packRiceFee, 1);
+      const packFee = data.type === '堂食' ? 0 : moneyFloor(packBox.pot * packBig + packBox.rice * packRice);
+      const total = moneyFloor(Math.max(0, subtotal - couponOff - memberOff - deduct + fee + packFee));
 
       // 单号：A + 序号（并发下做唯一性校验，避免 where({no}) 命中多单）
       let no = '';
@@ -799,9 +1190,11 @@ exports.main = async (event) => {
       }
       // 取餐码：堂食/自提生成4位数字码，便于商家叫号取餐（外送无）
       const pickupCode = data.type === '外送' ? '' : String(1000 + Math.floor(Math.random() * 9000));
+      // 桌号只对堂食有意义：外送/自理单即使前端多传也一律丢弃
+      const tableNo = data.type === '堂食' ? normTable(data.tableNo) : '';
       const order = {
-        no, openid: OPENID, type: data.type, tableNo: data.tableNo || '', contact: data.contact || '', cname: data.cname || '', remark: data.remark || '',
-        address, items, subtotal, couponOff, couponName, memberOff, deduct, fee, total, pickupCode,
+        no, openid: OPENID, type: data.type, tableNo, contact: data.contact || '', cname: data.cname || '', remark: data.remark || '',
+        address, items, subtotal, couponOff, couponName, memberOff, deduct, fee, packFee, packPot: packBox.pot, packRice: packBox.rice, total, pickupCode,
         couponId: couponOff > 0 ? (data.couponId || '') : '',
         status: '待支付', time: nowStr(), createTime: Date.now(),
         expiredAt: Date.now() + PAY_TIMEOUT,
@@ -825,13 +1218,14 @@ exports.main = async (event) => {
       }
 
       // 积分/额度/邀请奖励等一律在支付成功后结算（settleOrder），此处仅建单
-      return { ok: true, no, total, expiredAt: order.expiredAt };
+      return { ok: true, no, total, tableNo, pickupCode, expiredAt: order.expiredAt };
     }
     /* ================= 支付 ================= */
     case 'pay.create': {
       return doPayCreate(OPENID, data);
     }
     case 'pay.debug': {
+      if (!isOwner(OPENID)) return NO_OWNER;
       // 支付自检：用 1 分钱测试单直接请求微信，返回原始响应，快速定位「支付失败」
       // 返回里 hint 是可执行的中文修复建议，raw 是微信原始报文
       const r = (await wxpay.diagnose()) || { ok: false, hint: '云函数未部署最新代码' };
@@ -840,6 +1234,7 @@ exports.main = async (event) => {
       return r;
     }
     case 'debug.testDish': {
+      if (!isOwner(OPENID)) return NO_OWNER;
       // 调试用：往「锅底」里加/删一条 0.01 元测试锅底，方便真机走一笔真实小额支付
       // （必须放在锅底：系统强制「锅底必选」，单点小额饮料凑不成 0.01 元订单）
       // 该商品下的单会自动跳过会员折扣/积分/券（见 order.create 的 isTestOrder），实付恒为 0.01
@@ -893,8 +1288,20 @@ exports.main = async (event) => {
       return cancelOrder(OPENID, data.no);
     }
     case 'order.refund': {
-      // 用户自助退款（商家接单前）；管理员/商家可对任意已支付订单退款
-      return refundOrder(OPENID, data.no, isAdmin(OPENID));
+      // 用户自助退款（商家接单前）；店长可对任意已支付订单退款
+      // 店员没有退款权：退款只动钱、不改单，出错代价大，统一由店长操作
+      if (roleOf(OPENID) === 'staff') return NO_OWNER;
+      const byOwner = isOwner(OPENID);
+      // 店长退「顾客的单」要过设置密码；退自己下的那单（店长本人也会点餐）不必输
+      if (byOwner) {
+        let own = 0;
+        try { own = (await db.collection(COL.orders).where({ no: data.no, openid: OPENID }).count()).total; } catch (e) { own = 0; }
+        if (!own) {
+          const pRf = checkPwd(data, OPENID);
+          if (!pRf.ok) return pRf;
+        }
+      }
+      return refundOrder(OPENID, data.no, byOwner);
     }
     case 'order.list': {
       await sweepExpired(OPENID);
@@ -928,15 +1335,208 @@ exports.main = async (event) => {
       return { ok: true, removed: r.stats ? r.stats.removed : 1 };
     }
     case 'order.updateStatus': {
-      if (!isAdmin(OPENID)) return { ok: false, msg: '无商家权限' };
+      if (!isAdmin(OPENID)) return NO_ADMIN;
       // 商家端流转：待接单→制作中→待取餐→已完成
       await db.collection(COL.orders).where({ no: data.no }).update({ data: { status: data.status } });
       return { ok: true };
     }
+
+    /* ================= 桌码：堂食扫码点餐 =================
+     * 商家在「桌码」页录入桌号 → 生成小程序码 → 打印贴桌
+     * 顾客扫码 → App.captureTable 解析 scene=t=桌号 → 点餐/结算自动带桌号 → 订单 tableNo
+     */
+    case 'table.list': {
+      if (!isAdmin(OPENID)) return NO_ADMIN;
+      if (!isOwner(OPENID)) return NO_OWNER;
+      await ensureCollection(COL.tables);
+      const r = await db.collection(COL.tables).orderBy('sort', 'asc').limit(100).get();
+      return { ok: true, tables: r.data };
+    }
+    case 'table.save': {
+      if (!isAdmin(OPENID)) return NO_ADMIN;
+      if (!isOwner(OPENID)) return NO_OWNER;
+      await ensureCollection(COL.tables);
+      const raw = data.numbers && data.numbers.length ? data.numbers : [data.no];
+      const nos = [];
+      raw.forEach(v => {
+        const n = normTable(v);
+        if (n && nos.indexOf(n) < 0) nos.push(n); // 同批去重（A1 / a1 / 桌A1 视为同一桌）
+      });
+      if (!nos.length) return { ok: false, msg: '请填写桌号' };
+      if (nos.length > 50) return { ok: false, msg: '一次最多添加 50 个桌号' };
+      // 中文/特殊字符的桌号能存但生不出小程序码，录入时就拦掉，避免商家录完再一张张报错
+      const bad = nos.filter(n => !TABLE_NO_QR_OK.test(n));
+      if (bad.length) return { ok: false, msg: '桌号只能用字母/数字/下划线/短横线（如 A1、B12）：小程序码不支持「' + bad[0] + '」这种写法' };
+      const exist = await db.collection(COL.tables).limit(100).get();
+      const has = exist.data.map(t => t.no);
+      let maxSort = exist.data.reduce((m, t) => Math.max(m, t.sort || 0), 0);
+      const added = [];
+      for (const n of nos) {
+        if (has.indexOf(n) > -1) continue;
+        await db.collection(COL.tables).add({ data: { no: n, sort: ++maxSort, qrFileID: '', createTime: Date.now() } });
+        added.push(n);
+      }
+      return { ok: true, added, skipped: nos.filter(n => has.indexOf(n) > -1) };
+    }
+    case 'table.remove': {
+      if (!isAdmin(OPENID)) return NO_ADMIN;
+      if (!isOwner(OPENID)) return NO_OWNER;
+      await ensureCollection(COL.tables);
+      const t = await db.collection(COL.tables).where({ no: normTable(data.no) }).get().then(r => r.data[0]);
+      if (!t) return { ok: true };
+      await db.collection(COL.tables).doc(t._id).remove();
+      return { ok: true };
+    }
+    case 'table.qrcode': {
+      if (!isAdmin(OPENID)) return NO_ADMIN;
+      if (!isOwner(OPENID)) return NO_OWNER;
+      await ensureCollection(COL.tables);
+      const no = normTable(data.no);
+      if (!no) return { ok: false, msg: '缺少桌号' };
+      let t = await db.collection(COL.tables).where({ no }).get().then(r => r.data[0]);
+      if (!t) {
+        const add = await db.collection(COL.tables).add({ data: { no, sort: 99, qrFileID: '', createTime: Date.now() } });
+        t = { _id: add._id, no, qrFileID: '' };
+      }
+      // 已生成过直接复用（小程序码内容不会变，重新生成只是浪费额度）
+      // withData=false 时只要 fileID（批量场景），默认连图片内容一起回，前端可直接写本地文件
+      if (t.qrFileID && !data.force) {
+        if (data.withData === false) return { ok: true, no, fileID: t.qrFileID, cached: true, base64: '' };
+        const cachedBuf = await qrBase64Of(t.qrFileID);
+        // 读得到就当缓存用；读不到（文件被删 / 存储异常）当作没生成，往下重新生成一次自愈
+        if (cachedBuf) return { ok: true, no, fileID: t.qrFileID, cached: true, base64: cachedBuf };
+      }
+      try {
+        const qr = await makeTableQr(no);
+        await db.collection(COL.tables).doc(t._id).update({ data: { qrFileID: qr.fileID, qrTime: Date.now() } });
+        return { ok: true, no, fileID: qr.fileID, base64: data.withData === false ? '' : qr.base64 };
+      } catch (e) {
+        const msg = String((e && (e.errCode != null ? e.errCode : '')) + ' ' + ((e && (e.errMsg || e.message)) || e)).trim();
+        let tip = '';
+        if (/-604101|no permission to call this API/i.test(msg)) {
+          tip = '（云函数没有云调用权限：确认 cloudfunctions/api/config.json 里声明了 "wxacode.getUnlimited"，然后重新上传部署云函数）';
+        } else if (/41030|invalid page|page.*not exist/i.test(msg)) {
+          tip = '（小程序码的页面路径不存在：pages/menu/index 需已发布；开发调试可把云函数环境变量 TABLE_QR_ENV 设为 trial）';
+        } else if (/45009|reach max|limit/i.test(msg)) {
+          tip = '（今天生成次数用完，明天再试；已生成过的桌码会直接复用，不会重复消耗）';
+        }
+        return { ok: false, msg: '生成小程序码失败：' + msg + tip };
+      }
+    }
     /* ================= 商家管理 ================= */
     case 'merchant.check': {
-      // 管理员身份验证：调用者 openid 是否在云函数环境变量 superman 白名单内
-      return { ok: true, isAdmin: isAdmin(OPENID), configured: adminOpenids().length > 0 };
+      // 商家身份验证：角色由调用者 openid 现算
+      //   店长 = superman 名单；店员 = staff 名单；两边都没有 → 无权进入后台
+      const role = roleOf(OPENID);
+      return {
+        ok: true,
+        isAdmin: role !== '',
+        role,                       // 'owner' | 'staff' | ''
+        roleName: ROLE_NAME[role] || '',
+        configured: adminOpenids().length > 0,
+        pwdConfigured: managePwd() !== ''  // 是否配了设置密码（营销/会员/退款保存时要输）
+      };
+    }
+    case 'merchant.verifyPwd': {
+      // 设置密码校验：营销 / 会员 / 退单退款 保存前调用，通过后拿到 5 分钟短期凭证
+      if (!isAdmin(OPENID)) return NO_ADMIN;
+      if (!isOwner(OPENID)) return NO_OWNER;
+      const pwd = managePwd();
+      if (!pwd) return { ok: true, skipped: true, token: '', exp: 0, ttl: 0, msg: '云函数未配置设置密码（managePwd）' };
+      if (String(data.pwd || '') !== pwd) return { ok: false, msg: '设置密码错误' };
+      const exp = Date.now() + PWD_TTL;
+      return { ok: true, token: makePwdToken(OPENID, exp), exp, ttl: PWD_TTL };
+    }
+    /* ================= 店员管理（店长在小程序内设置） ================= */
+    case 'staff.list': {
+      // 店员列表：店长专属。环境变量 staff 里配的老名单一起回显（标为云端配置，端内删不掉）
+      if (!isAdmin(OPENID)) return NO_ADMIN;
+      if (!isOwner(OPENID)) return NO_OWNER;
+      await ensureCollection(COL.staffs);
+      const r = await db.collection(COL.staffs).limit(100).get();
+      const rows = r.data.sort((a, b) => (b.createTime || 0) - (a.createTime || 0));
+      // 手机号是否已经在小程序内授权过：授权过 = 店员用自己微信进后台就能直接认出来
+      const phones = rows.map(x => x.phone).filter(isPhone);
+      const bound = {};
+      if (phones.length) {
+        const u = await db.collection(COL.users).where({ phone: _.in(phones) }).limit(100).get().catch(() => ({ data: [] }));
+        u.data.forEach(x => { if (x.phone && x.openid) bound[x.phone] = true; });
+      }
+      return {
+        ok: true,
+        list: rows.map(x => ({
+          _id: x._id,
+          name: String(x.name || '').slice(0, 12),
+          phone: x.phone || '',
+          enable: x.enable !== false,
+          bound: !!bound[x.phone] || !!x.openid,
+          createTime: x.createTime || 0
+        })),
+        env: staffOpenids().map(id => ({
+          phone: isPhone(id) ? id : '',
+          openidMasked: isPhone(id) ? '' : String(id).slice(0, 4) + '****' + String(id).slice(-4)
+        })),
+        max: STAFF_MAX
+      };
+    }
+    case 'staff.save': {
+      // 新增 / 修改店员：加人等于给后台权限，需设置密码确认
+      if (!isAdmin(OPENID)) return NO_ADMIN;
+      if (!isOwner(OPENID)) return NO_OWNER;
+      const p = checkPwd(data, OPENID);
+      if (!p.ok) return p;
+      await ensureCollection(COL.staffs);
+      const phone = String(data.phone || '').replace(/[^\d]/g, '');
+      if (!isPhone(phone)) return { ok: false, msg: '请填写 11 位手机号' };
+      const name = String(data.name || '').trim().slice(0, 12);
+      const id = String(data._id || '');
+      // 手机号唯一：一家店一个手机号一条记录（改自己那条不算重复）
+      const dup = await db.collection(COL.staffs).where({ phone }).limit(5).get();
+      if (dup.data.filter(x => x._id !== id).length) return { ok: false, msg: '该手机号已在店员列表里' };
+      // 已授权过手机号的，顺手把 openid 记下来（店员以后换绑手机号也不掉权限）
+      const u = await db.collection(COL.users).where({ phone }).limit(1).get().catch(() => ({ data: [] }));
+      const openid = (u.data[0] && u.data[0].openid) || '';
+      if (id) {
+        const old = await db.collection(COL.staffs).doc(id).get().catch(() => null);
+        if (!old || !old.data) return { ok: false, msg: '店员记录不存在，请刷新后重试' };
+        await db.collection(COL.staffs).doc(id).update({ data: { phone, name, openid: openid || old.data.openid || '', updateTime: Date.now() } });
+      } else {
+        const cnt = await db.collection(COL.staffs).count();
+        if (cnt.total >= STAFF_MAX) return { ok: false, msg: '最多添加 ' + STAFF_MAX + ' 名店员' };
+        await db.collection(COL.staffs).add({ data: { phone, name, openid, enable: true, createTime: Date.now(), updateTime: Date.now() } });
+      }
+      roster.at = 0;  // 立即生效
+      return { ok: true, phone, name, bound: !!openid, openidMasked: openid ? String(openid).slice(0, 4) + '****' + String(openid).slice(-4) : '' };
+    }
+    case 'staff.toggle': {
+      // 停用 / 重新开通：开通是授予权限（要密码），停用是收回权限（直接生效）
+      if (!isAdmin(OPENID)) return NO_ADMIN;
+      if (!isOwner(OPENID)) return NO_OWNER;
+      const id = String(data._id || '');
+      if (!id) return { ok: false, msg: '缺少店员记录' };
+      const enable = data.enable !== false;
+      if (enable) {
+        const p = checkPwd(data, OPENID);
+        if (!p.ok) return p;
+      }
+      await ensureCollection(COL.staffs);
+      const old = await db.collection(COL.staffs).doc(id).get().catch(() => null);
+      if (!old || !old.data) return { ok: false, msg: '店员记录不存在，请刷新后重试' };
+      await db.collection(COL.staffs).doc(id).update({ data: { enable, updateTime: Date.now() } });
+      roster.at = 0;
+      return { ok: true, enable };
+    }
+    case 'staff.remove': {
+      if (!isAdmin(OPENID)) return NO_ADMIN;
+      if (!isOwner(OPENID)) return NO_OWNER;
+      const p = checkPwd(data, OPENID);
+      if (!p.ok) return p;
+      const id = String(data._id || '');
+      if (!id) return { ok: false, msg: '缺少店员记录' };
+      await ensureCollection(COL.staffs);
+      await db.collection(COL.staffs).doc(id).remove().catch(() => null);
+      roster.at = 0;
+      return { ok: true };
     }
     case 'debug.whoami': {
       // 身份自检：返回完整 openid、是否管理员、superman 是否已配置，用于核对白名单
@@ -945,15 +1545,31 @@ exports.main = async (event) => {
         ok: true,
         openid: OPENID,
         isAdmin: isAdmin(OPENID),
+        role: roleOf(OPENID),
+        roleName: ROLE_NAME[roleOf(OPENID)] || '',
         configured: list.length > 0,
+        pwdConfigured: managePwd() !== '',
         adminCount: list.length,
+        staffCount: staffOpenids().length,
+        // 店长在小程序「店员管理」里加的店员条数（集合 staffs，已停用的不计）
+        staffRosterCount: roster.count,
+        // 名单里填手机号也能生效（老板不用追着店员要 openid），这里回显已配置的手机号条数
+        phoneConfigured: phoneRoleEntries().length,
         // 只回显掩码，避免把别人的 openid 明文暴露给普通用户
         adminMasked: list.map(id => String(id).slice(0, 4) + '****' + String(id).slice(-4)),
+        staffMasked: staffOpenids().map(id => String(id).slice(0, 4) + '****' + String(id).slice(-4)),
         env: process.env.TCB_ENV || process.env.SCF_NAMESPACE || ''
       };
     }
+    case 'order.pending': {
+      // 未处理订单提醒：客户端每分钟轮询一次，只回计数，不拉整张订单列表
+      // 店长 / 店员都会收到（打开小程序即生效，不要求停在商家后台页面）
+      if (!isAdmin(OPENID)) return NO_ADMIN;
+      const r = await db.collection(COL.orders).where({ status: '待接单', paid: true }).count();
+      return { ok: true, pending: r.total, role: roleOf(OPENID) };
+    }
     case 'order.merchantList': {
-      if (!isAdmin(OPENID)) return { ok: false, msg: '无商家权限' };
+      if (!isAdmin(OPENID)) return NO_ADMIN;
       // 未支付订单不进入商家视图，避免商家接了一堆没付钱的单
       const w = data.status && data.status !== '全部' ? { status: data.status, paid: true } : { paid: true };
       const r = await db.collection(COL.orders).where(w).orderBy('createTime', 'desc').limit(100).get();
@@ -1003,12 +1619,14 @@ exports.main = async (event) => {
 
     /* ================= 商家端 ================= */
     case 'admin.members': {
-      if (!isAdmin(OPENID)) return { ok: false, msg: '无商家权限' };
+      if (!isAdmin(OPENID)) return NO_ADMIN;
+      if (!isOwner(OPENID)) return NO_OWNER;
       const r = await db.collection(COL.users).orderBy('total', 'desc').limit(100).get();
       return { ok: true, members: r.data.map(x => ({ name: x.nick, phone: x.phone || '未绑定', points: x.points, total: x.total || 0, inviter: x.inviter ? '有' : '—' })) };
     }
     case 'admin.stats': {
-      if (!isAdmin(OPENID)) return { ok: false, msg: '无商家权限' };
+      if (!isAdmin(OPENID)) return NO_ADMIN;
+      if (!isOwner(OPENID)) return NO_OWNER;
       const orders = await db.collection(COL.orders).get();
       // 按东八区日期比较（o.time 是字符串，且老数据可能是云端时区写错的），优先用 createTime
       const todayKey = fmtTime(Date.now()).slice(0, 10);
@@ -1023,7 +1641,10 @@ exports.main = async (event) => {
         top: [] };
     }
     case 'admin.adjustPoints': {
-      if (!isAdmin(OPENID)) return { ok: false, msg: '无商家权限' };
+      if (!isAdmin(OPENID)) return NO_ADMIN;
+      if (!isOwner(OPENID)) return NO_OWNER;
+      const pPt = checkPwd(data, OPENID); // 会员积分属于会员设置，改动需设置密码
+      if (!pPt.ok) return pPt;
       const u = await db.collection(COL.users).where({ phone: data.phone }).get();
       if (u.data[0]) {
         await db.collection(COL.users).doc(u.data[0]._id).update({ data: { points: _.inc(data.delta) } });

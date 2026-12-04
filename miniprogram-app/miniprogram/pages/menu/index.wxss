@@ -1,4 +1,11 @@
 .menu-page { height: 100vh; display: flex; flex-direction: column; }
+/* 扫桌码进入的桌号条：一眼确认「在哪桌吃」 */
+.table-bar { display: flex; align-items: center; justify-content: space-between; margin: 12rpx 28rpx 0; padding: 18rpx 24rpx; border-radius: 20rpx; background: linear-gradient(90deg, #FFF1E2, #FFE2CE); border: 1rpx solid #F6CFB0; }
+.tb-l { display: flex; align-items: center; min-width: 0; }
+.tb-ico { font-size: 36rpx; margin-right: 14rpx; }
+.tb-t { font-size: 28rpx; font-weight: 800; color: #B3441F; }
+.tb-s { font-size: 20rpx; color: #A9774F; margin-top: 2rpx; }
+.tb-btn { flex-shrink: 0; font-size: 24rpx; color: #B3441F; background: #fff; border-radius: 24rpx; padding: 8rpx 24rpx; border: 1rpx solid #F0C9A8; }
 .menu-top { padding: 16rpx 28rpx; background: var(--cream); }
 .search { background: #fff; border-radius: 40rpx; height: 74rpx; display: flex; align-items: center; padding: 0 30rpx; color: var(--muted); font-size: 25rpx; }
 .menu-wrap { flex: 1; display: flex; overflow: hidden; }
@@ -97,3 +104,4 @@
 .search-ph { color: #b7a99c; }
 .sr-clear { width: 40rpx; height: 40rpx; line-height: 36rpx; text-align: center; border-radius: 50%; background: #eee4d8; color: #8a7568; font-size: 22rpx; }
 .sr-empty { padding: 80rpx 0; text-align: center; }
+.pk-save.warn { background: #fff4e5; color: #C2410C; border-radius: 10rpx; padding: 12rpx 16rpx; }

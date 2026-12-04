@@ -47,3 +47,4 @@
 .img-box { display: flex; align-items: center; gap: 18rpx; margin-top: 16rpx; }
 .img-pv { width: 150rpx; height: 150rpx; border-radius: 16rpx; background: #f7f1e8; }
 .img-clear { font-size: 24rpx; color: #8a7568; border: 2rpx solid #c9bcae; border-radius: 24rpx; padding: 4rpx 22rpx; }
+.fr-hint { font-size: 20rpx; color: #a08d80; line-height: 1.5; margin: 6rpx 0 14rpx; }

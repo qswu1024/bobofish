@@ -14,7 +14,8 @@
       </view>
     </view>
   </view>
-  <view class="tip">调整结果即时生效，正数为增加、负数为扣减</view>
+  <view class="tip">调整结果即时生效，正数为增加、负数为扣减；🔒 调整需输入设置密码</view>
 
   <include src="nav.wxml" />
+  <pwd-dialog id="pwdDialog" />
 </view>
