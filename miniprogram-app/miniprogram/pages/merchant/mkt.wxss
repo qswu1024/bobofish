@@ -48,3 +48,24 @@
 .img-pv { width: 150rpx; height: 150rpx; border-radius: 16rpx; background: #f7f1e8; }
 .img-clear { font-size: 24rpx; color: #8a7568; border: 2rpx solid #c9bcae; border-radius: 24rpx; padding: 4rpx 22rpx; }
 .fr-hint { font-size: 20rpx; color: #a08d80; line-height: 1.5; margin: 6rpx 0 14rpx; }
+
+/* ===== 首页轮播图 ===== */
+.bn-item { display: flex; flex-direction: column; padding: 22rpx 0; border-bottom: 1rpx solid #f3ece3; }
+.bn-item:last-child { border-bottom: none; }
+.bn-top { display: flex; align-items: center; }
+.bn-thumb { position: relative; width: 168rpx; height: 96rpx; border-radius: 14rpx; overflow: hidden; background: #f7f1e8; flex-shrink: 0; margin-right: 16rpx; }
+.bn-photo { width: 100%; height: 100%; }
+.bn-nophoto { width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; font-size: 22rpx; color: #b3a091; }
+.bn-no { position: absolute; left: 6rpx; top: 6rpx; min-width: 30rpx; height: 30rpx; line-height: 30rpx; text-align: center; border-radius: 15rpx; background: rgba(0,0,0,.55); color: #fff; font-size: 20rpx; }
+.bn-off { position: absolute; right: 0; bottom: 0; left: 0; text-align: center; background: rgba(0,0,0,.55); color: #fff; font-size: 18rpx; line-height: 26rpx; }
+.bn-meta { flex: 1; min-width: 0; }
+.bn-t { font-size: 26rpx; font-weight: 600; color: #2b2320; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bn-s { font-size: 21rpx; color: #a08d80; margin-top: 4rpx; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bn-go { font-size: 21rpx; color: #a08d80; margin-top: 6rpx; }
+.bn-go-k { color: #e23a2e; font-weight: 600; }
+.bn-ops { display: flex; gap: 14rpx; justify-content: flex-end; margin-top: 12rpx; }
+.bn-empty { font-size: 24rpx; color: #b3a091; text-align: center; padding: 40rpx 0; }
+.bn-chips { display: flex; flex-wrap: wrap; gap: 14rpx; margin-top: 14rpx; }
+.bn-chip { font-size: 24rpx; color: #6b5b50; background: #f7f1e8; border: 2rpx solid transparent; border-radius: 28rpx; padding: 10rpx 26rpx; }
+.bn-chip.on { color: #e23a2e; background: #fdeee9; border-color: #e23a2e; font-weight: 600; }
+.bn-pv { width: 320rpx; height: 140rpx; }

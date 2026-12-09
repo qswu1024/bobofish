@@ -1,5 +1,6 @@
 // 商家设置：门店信息 + 店员管理入口 + 会员/积分规则 + 调试工具 + 退出登录
 const api = require('../../utils/api');
+const util = require('../../utils/util');
 const config = require('../../config/index.js');
 const pwd = require('../../utils/pwd');
 const nav = require('./nav');
@@ -18,7 +19,8 @@ Page(Object.assign({}, nav, {
   load() {
     api.call('menu.get').then(m => {
       getApp().globalData.menu = m;
-      this.setData({ store: Object.assign({ packBigFee: 2, packRiceFee: 1 }, m.store), rules: Object.assign({}, m.rules) });
+      // 旧数据没有三类券字段：用 normRules 补全，后台输入框不会显示空白/NaN
+      this.setData({ store: Object.assign({ packBigFee: 2, packRiceFee: 1 }, m.store), rules: util.normRules(m.rules) });
     });
   },
   // 店员管理：加手机号 / 停用 / 删除（只有店长能进，云端 staff.* 接口同样只放行店长）
@@ -68,8 +70,15 @@ Page(Object.assign({}, nav, {
         mon: Number(r.mon) || 0, wed: Number(r.wed) || 0,
         earnPerYuan: Number(r.earnPerYuan) || 1, pointsPerYuan: Number(r.pointsPerYuan) || 100,
         maxDeductRatio: Number(r.maxDeductRatio) || 50,
-        // 新人券面额：0 = 停止发放，上限 100 元（防手误多打个 0 就送出去几百块）
-        newUserCoupon: Math.min(Math.max(0, Number(r.newUserCoupon) || 0), 100), inviterPoints: Number(r.inviterPoints) || 0
+        // 新人券三类场景：金额（0 = 该类停发）+ 有效天数（1–365）
+        nbDineAmt: Math.min(Math.max(0, Number(r.nbDineAmt) || 0), 100),
+        nbPickAmt: Math.min(Math.max(0, Number(r.nbPickAmt) || 0), 100),
+        nbDeliverAmt: Math.min(Math.max(0, Number(r.nbDeliverAmt) || 0), 100),
+        nbDineDays: Math.min(Math.max(1, Math.floor(Number(r.nbDineDays) || 0) || 30), 365),
+        nbPickDays: Math.min(Math.max(1, Math.floor(Number(r.nbPickDays) || 0) || 30), 365),
+        nbDeliverDays: Math.min(Math.max(1, Math.floor(Number(r.nbDeliverDays) || 0) || 30), 365),
+        // 老带新奖励：元（进余额），0 = 停发；原来的 100 积分奖励已下线
+        inviteReward: Math.min(Math.max(0, Number(r.inviteReward) || 0), 200)
       }
     }).then(res => {
       this.setData({ saving: false });

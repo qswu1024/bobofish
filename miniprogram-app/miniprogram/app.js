@@ -29,7 +29,23 @@ App({
   // 小程序码 scene 规则见 cloudfunctions/api 的 table.qrcode：scene = t=桌号
   onShow(options) {
     this.captureTable(options);
+    this.captureInviter(options); // 扫邀请码进入（含热启动）：与首页 onLoad 双保险
     notify.resume(); // 回到小程序：恢复「未处理订单」提醒（有单立即响，之后每分钟一次）
+  },
+
+  // 邀请关系绑定：分享卡片带 ?inviter=，小程序码 scene=i=邀请码
+  // 放 App.onShow 是为了覆盖「小程序已在后台，扫邀请码切回前台」的场景（此时页面不重新 onLoad）
+  captureInviter(options) {
+    if (!options) return;
+    let code = options.inviter ? String(options.inviter) : '';
+    if (!code && options.scene) {
+      let scene = '';
+      try { scene = decodeURIComponent(options.scene); } catch (e) { scene = String(options.scene); }
+      const m = scene.match(/(?:^|&)i=([A-Za-z0-9]+)/);
+      if (m) code = m[1];
+    }
+    if (!code || wx.getStorageSync('inviterBound')) return;
+    api.call('invite.bind', { code }).then(() => wx.setStorageSync('inviterBound', true)).catch(() => {});
   },
 
   // 切到后台：停掉提醒计时与播报（店长/店员回到前台会重新开始）

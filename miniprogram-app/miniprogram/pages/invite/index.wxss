@@ -2,10 +2,19 @@
 .hero { background: linear-gradient(135deg, #e23a2e, #ff7a45); border-radius: 24rpx; padding: 44rpx 34rpx; color: #fff; text-align: center; }
 .h-t { font-size: 40rpx; font-weight: 800; }
 .h-d { font-size: 24rpx; opacity: .9; margin-top: 14rpx; line-height: 1.6; }
+.h-s { font-size: 22rpx; opacity: .78; margin-top: 8rpx; line-height: 1.5; }
 .code-card { margin: 34rpx auto 0; background: rgba(255,255,255,.18); border-radius: 18rpx; padding: 26rpx; display: inline-block; min-width: 70%; }
 .cc-label { font-size: 24rpx; opacity: .85; }
 .cc-code { font-size: 56rpx; font-weight: 800; letter-spacing: 8rpx; margin: 10rpx 0 18rpx; }
 .cc-copy { display: inline-block; background: #fff; color: #e23a2e; font-size: 26rpx; font-weight: 700; padding: 12rpx 44rpx; border-radius: 32rpx; }
+/* 邀请二维码：白底卡片，保证在橙色 hero 上扫码识别率 */
+.qr-card { margin: 24rpx auto 0; width: 520rpx; background: #fff; border-radius: 20rpx; padding: 24rpx 24rpx 20rpx; box-sizing: border-box; }
+.qr-h { font-size: 24rpx; color: #8a7568; font-weight: 600; }
+.qr-img { width: 380rpx; height: 380rpx; margin: 14rpx auto 8rpx; display: block; }
+.qr-empty { width: 380rpx; height: 380rpx; margin: 14rpx auto 8rpx; display: flex; align-items: center; justify-content: center; text-align: center; background: #faf6f1; border-radius: 12rpx; color: #b7a89a; font-size: 24rpx; line-height: 1.6; padding: 0 24rpx; box-sizing: border-box; }
+.qr-acts { display: flex; justify-content: center; gap: 20rpx; margin-top: 6rpx; }
+.qr-btn { font-size: 26rpx; color: #8a7568; padding: 12rpx 30rpx; border: 1rpx solid #e8dcd0; border-radius: 32rpx; }
+.qr-btn.primary { background: #e23a2e; border-color: #e23a2e; color: #fff; font-weight: 700; }
 .share { margin-top: 30rpx; background: #fff; color: #e23a2e; font-size: 30rpx; font-weight: 800; border-radius: 44rpx; line-height: 2.6; }
 .share::after { border: none; }
 

@@ -1,3 +1,5 @@
 {
-  "navigationBarTitleText": "辣想想啵啵鱼"
+  "navigationBarTitleText": "辣想想啵啵鱼",
+  "enablePullDownRefresh": true,
+  "backgroundTextStyle": "dark"
 }

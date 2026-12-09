@@ -3,6 +3,17 @@ const util = require('../../utils/util');
 const pack = require('../../utils/pack');
 const config = require('../../config/index.js');
 
+// 轮播图点击跳转：商家在「营销 → 首页轮播图」里给每张图指定 link，
+// 老数据没有 link 时按位置兜底 —— 第 1 张优惠券、第 2 张充值、第 3 张外卖点餐
+const BN_DEFAULT_LINKS = ['coupons', 'recharge', 'menu'];
+const BN_GO = {
+  coupons: { type: 'nav', url: '/pages/coupons/index' },
+  recharge: { type: 'nav', url: '/pages/recharge/index' },
+  member: { type: 'nav', url: '/pages/member/index' },
+  points: { type: 'nav', url: '/pages/points/index' },
+  menu: { type: 'tab', url: '/pages/menu/index', eatType: '外送' }
+};
+
 Page({
   data: {
     store: null, rules: null, banners: [], notices: [], packs: { act: [], hot: [] },
@@ -12,15 +23,76 @@ Page({
     showWelcome: false, nick: '', showPrivacy: false
   },
   onLoad(options) {
-    // 邀请绑定：通过好友分享链接进入时，绑定邀请关系（每次启动只尝试一次）
-    if (options && options.inviter && !wx.getStorageSync('inviterBound')) {
-      api.call('invite.bind', { code: options.inviter }).then(() => wx.setStorageSync('inviterBound', true)).catch(() => {});
+    // 邀请绑定：好友分享卡片（?inviter=）或扫邀请小程序码（scene=i=邀请码）进入，
+    // 两条链路都落到这里；每次启动只尝试一次，绑定失败也不再骚扰
+    const inviter = this.inviterOf(options);
+    if (inviter && !wx.getStorageSync('inviterBound')) {
+      api.call('invite.bind', { code: inviter }).then(() => wx.setStorageSync('inviterBound', true)).catch(() => {});
     }
     this.init();
   },
+  inviterOf(options) {
+    if (!options) return '';
+    if (options.inviter) return String(options.inviter);
+    // 小程序码 scene 只能是短串：云端用 i=BB1234，这里兼容被 URL 编码过的写法
+    let scene = '';
+    try { scene = decodeURIComponent(options.scene || ''); } catch (e) { scene = String(options.scene || ''); }
+    const m = scene.match(/(?:^|&)i=([A-Za-z0-9]+)/);
+    return m ? m[1] : '';
+  },
   onShow() {
     this.setData({ cartCount: util.cartCount() });
-    if (this.data.store) this.refreshUser();
+    if (!this.data.store) return; // 首屏由 onLoad → init 负责，避免重复请求
+    this.refreshUser();
+    this.refreshMenu();
+  },
+  /* 首页是 tabBar 页，从商家后台改完轮播图/套餐返回时不会重新 onLoad，
+     只走 onShow —— 这里先把全局缓存铺一遍（同设备内即时生效），
+     再按 60 秒节流补一次网络请求（换设备/换账号/长时间挂后台也能跟上） */
+  refreshMenu() {
+    const g = getApp().globalData;
+    if (g.menu) this.applyMenu(g.menu);
+    if (Date.now() - (this._menuAt || 0) < 60000) return;
+    this._menuAt = Date.now();
+    api.call('menu.get').then(m => {
+      if (!m || !m.store) return;
+      getApp().globalData.menu = m;
+      getApp().globalData.store = m.store;
+      this.applyMenu(m);
+    }).catch(() => {});
+  },
+  /* 把 menu 铺到页面：门店 / 规则 / 轮播 / 公告 / 套餐。onLoad 与 onShow 共用同一套渲染，
+     避免两处各写一遍导致「后台改了这边不跟着变」 */
+  applyMenu(menu) {
+    const app = getApp();
+    const packs = (menu.packs || []).map(p => Object.assign({}, p, pack.quote(menu, p)));
+    // 轮播图：商家设了「不显示」的直接过滤；没配跳转的按位置兜底
+    const banners = (menu.banners || [])
+      .filter(b => b && b.on !== false)
+      .map((b, i) => Object.assign({}, b, { to: b.link || BN_DEFAULT_LINKS[i] || 'menu' }));
+    // 张数变少时把轮播游标收回，否则小圆点会停在不存在的下标上
+    const cur = this.data.bnCur >= banners.length ? 0 : this.data.bnCur;
+    this.setData({
+      store: menu.store, rules: menu.rules, banners: banners, notices: menu.notices || [],
+      eatType: app.globalData.eatType || this.data.eatType,
+      bnCur: cur,
+      feeText: menu.store.deliveryFee > 0 ? '配送费 ' + util.fmt(menu.store.deliveryFee) : '免配送费',
+      packs: { act: packs, hot: [] }
+    });
+  },
+  /* 下拉刷新：商家自己看效果最直接的兜底手段（不用杀小程序） */
+  onPullDownRefresh() {
+    this._menuAt = Date.now();
+    Promise.all([api.call('menu.get'), api.call('user.get')]).then(([menu, u]) => {
+      const app = getApp();
+      app.globalData.menu = menu;
+      app.globalData.store = menu.store;
+      app.globalData.user = u.user;
+      this.applyMenu(menu);
+      this.setData({ user: u.user, couponCount: util.couponCount(u.user) });
+      wx.stopPullDownRefresh();
+      wx.showToast({ title: '已刷新', icon: 'none' });
+    }).catch(() => wx.stopPullDownRefresh());
   },
   goCart: util.goCart,
   init() {
@@ -31,13 +103,9 @@ Page({
       app.globalData.store = menu.store;
       app.globalData.menu = menu;
       app.globalData.user = u.user;
-      const packs = (menu.packs || []).map(p => Object.assign({}, p, pack.quote(menu, p)));
-      this.setData({
-        store: menu.store, rules: menu.rules, banners: menu.banners || [], notices: menu.notices || [],
-        user: u.user, couponCount: util.couponCount(u.user), eatType: app.globalData.eatType,
-        feeText: menu.store.deliveryFee > 0 ? '配送费 ' + util.fmt(menu.store.deliveryFee) : '免配送费',
-        packs: { act: packs, hot: [] }
-      });
+      this._menuAt = Date.now();
+      this.applyMenu(menu);
+      this.setData({ user: u.user, couponCount: util.couponCount(u.user) });
       this.afterLoad(u.user);
     }).catch(() => wx.hideLoading());
   },
@@ -98,6 +166,21 @@ Page({
     api.call('user.get').then(r => this.setData({ user: r.user, couponCount: util.couponCount(r.user) }));
   },
   onBannerChange(e) { this.setData({ bnCur: e.detail.current }); },
+  /* 点轮播图：按商家配置的跳转目标走（优惠券 / 充值 / 外卖点餐 / 会员 / 积分） */
+  onBannerTap(e) {
+    const to = e.currentTarget.dataset.to || 'menu';
+    const g = BN_GO[to] || BN_GO.menu;
+    if (g.type === 'tab') {
+      // 外卖点餐：先切到「外送」再进点餐页，结算时的取餐方式不用再改
+      if (g.eatType) {
+        getApp().globalData.eatType = g.eatType;
+        this.setData({ eatType: g.eatType });
+      }
+      wx.switchTab({ url: g.url });
+      return;
+    }
+    wx.navigateTo({ url: g.url });
+  },
   openNotices() { this.setData({ showNotice: true }); },
   pickEat(e) {
     const t = e.currentTarget.dataset.type;

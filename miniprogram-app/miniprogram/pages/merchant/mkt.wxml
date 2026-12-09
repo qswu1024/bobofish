@@ -17,6 +17,37 @@
     <view class="m-btn" bindtap="saveRc">保存充值活动</view>
   </view>
 
+  <!-- 首页轮播图：顾客端首页顶部大图，点击去向逐张指定 -->
+  <view class="sec">
+    <view class="pk-head">
+      <view class="sec-t">首页轮播图（{{banners.length}}）</view>
+      <view class="m-btn sm" bindtap="bAdd">＋ 新增</view>
+    </view>
+    <view class="bn-item" wx:for="{{banners}}" wx:key="index">
+      <view class="bn-top">
+        <view class="bn-thumb">
+          <image wx:if="{{item.img}}" src="{{item.img}}" mode="aspectFill" class="bn-photo" />
+          <view wx:else class="bn-nophoto">无图</view>
+          <text class="bn-no">{{index + 1}}</text>
+          <text wx:if="{{!item.on}}" class="bn-off">已隐藏</text>
+        </view>
+        <view class="bn-meta">
+          <view class="bn-t">{{item.cap || '（未填写标题）'}}</view>
+          <view class="bn-s" wx:if="{{item.sub}}">{{item.sub}}</view>
+          <view class="bn-go">点击 → <text class="bn-go-k">{{item.linkText}}</text></view>
+        </view>
+      </view>
+      <view class="bn-ops">
+        <view class="op-btn mv" data-i="{{index}}" data-d="-1" bindtap="bMove" wx:if="{{index > 0}}">↑ 上移</view>
+        <view class="op-btn mv" data-i="{{index}}" data-d="1" bindtap="bMove" wx:if="{{index < banners.length - 1}}">↓ 下移</view>
+        <view class="op-btn" data-i="{{index}}" bindtap="bEdit">编辑</view>
+        <view class="op-btn del" data-i="{{index}}" bindtap="bDel">删除</view>
+      </view>
+    </view>
+    <view class="bn-empty" wx:if="{{banners.length === 0}}">还没有轮播图，点右上角「＋ 新增」上传第一张</view>
+  </view>
+  <view class="tip">轮播图顺序 = 顾客端首页的播放顺序。建议 3 张：第 1 张跳优惠券、第 2 张跳充值、第 3 张跳外卖点餐；未单独指定跳转时也按这个顺序兜底。</view>
+
   <!-- 套餐管理：新增/编辑/删除 -->
   <view class="sec">
     <view class="pk-head">
@@ -45,7 +76,34 @@
   </view>
 
   <view class="tip">「比单点最高可省」默认按锅底最高价自动计算；填写"手动省额"则以手动值为准。删除后顾客端立即不可见。</view>
-  <view class="tip">🔒 充值活动与套餐的保存 / 删除 / 排序均需输入设置密码，防止误操作；密码在云端配置（云函数环境变量 managePwd）</view>
+  <view class="tip">🔒 充值活动、套餐与首页轮播图的保存 / 删除 / 排序均需输入设置密码，防止误操作；密码在云端配置（云函数环境变量 managePwd）</view>
+
+  <!-- 轮播图编辑弹层 -->
+  <view class="mask" wx:if="{{bshow}}" bindtap="bClose"></view>
+  <view class="sheet" wx:if="{{bshow}}">
+    <view class="sh-t">{{bidx >= 0 ? '编辑轮播图' : '新增轮播图'}}</view>
+    <view class="m-form-row col">
+      <text class="fr-label">轮播图片（建议 16:7，如 1200×525）</text>
+      <view class="img-row">
+        <input class="fr-input img-path" value="{{bsheet.img}}" data-k="img" bindinput="bF" placeholder="也可填包内路径，如 /images/base/all.jpg" />
+        <view class="up-btn" bindtap="bImg">上传</view>
+      </view>
+      <view class="img-box" wx:if="{{bsheet.img}}">
+        <image class="img-pv bn-pv" src="{{bsheet.img}}" mode="aspectFill" />
+        <view class="img-clear" bindtap="bClearImg">清空</view>
+      </view>
+    </view>
+    <view class="m-form-row"><text class="fr-label">主标题</text><input class="fr-input" value="{{bsheet.cap}}" data-k="cap" bindinput="bF" maxlength="20" placeholder="如 招牌 · 霸王辣啵啵鱼" /></view>
+    <view class="m-form-row"><text class="fr-label">副标题</text><input class="fr-input" value="{{bsheet.sub}}" data-k="sub" bindinput="bF" maxlength="30" placeholder="如 含2人主食 23元/锅" /></view>
+    <view class="m-form-row col">
+      <text class="fr-label">点击跳转到</text>
+      <view class="bn-chips">
+        <view wx:for="{{linkOpts}}" wx:key="k" class="bn-chip {{bsheet.link === item.k ? 'on' : ''}}" data-k="{{item.k}}" bindtap="bLink">{{item.t}}</view>
+      </view>
+    </view>
+    <view class="m-form-row"><text class="fr-label">{{bsheet.on ? '顾客端显示中' : '已隐藏（顾客端不展示）'}}</text><view class="m-switch {{bsheet.on ? 'on' : ''}}" bindtap="bTog"><view class="dot"></view></view></view>
+    <view class="m-btn" bindtap="bSave">保存</view>
+  </view>
 
   <!-- 套餐编辑弹层 -->
   <view class="mask" wx:if="{{pshow}}" bindtap="pClose"></view>

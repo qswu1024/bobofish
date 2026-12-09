@@ -42,6 +42,12 @@ t('normRules 缺字段回落默认（88折/最高减5/20积分兑1元）', (() =
 })());
 t('normRules 保留商家填的 0（最高减 0 = 不打折，不能被 ||5 顶掉）', util.normRules({ maxOff: 0 }).maxOff === 0);
 t('normRules 兼容字符串数字（后台表单可能存成 "88"）', util.normRules({ discount: '88' }).discount === 88);
+t('normRules 老数据只有 newUserCoupon 时三类券跟随（0 = 停发也跟）',
+  util.normRules({ newUserCoupon: 0 }).nbDineAmt === 0 && util.normRules({ newUserCoupon: 6 }).nbPickAmt === 6);
+t('normRules 三类券独立字段优先于 newUserCoupon', (() => {
+  const r = util.normRules({ newUserCoupon: 10, nbDineAmt: 12, nbPickAmt: 0, nbDeliverDays: 7 });
+  return r.nbDineAmt === 12 && r.nbPickAmt === 0 && r.nbDeliverAmt === 10 && r.nbDeliverDays === 7 && r.inviteReward === 5;
+})());
 t('会员有效期：过期后不再算会员', util.isMemberValid({ member: true, memberExp: '2020-01-01' }) === false);
 t('会员有效期：未到期算会员', util.isMemberValid({ member: true, memberExp: '2999-12-31' }) === true);
 t('会员有效期：老数据无到期日按有效处理', util.isMemberValid({ member: true }) === true);
@@ -211,6 +217,33 @@ mh('menu.saveDish', { kind: 'packs', item: { id: 'p2', img: '' } });
 t('套餐图片可清空（顾客端不显示图）', mh('menu.get').packs.find(p => p.id === 'p2').img === '');
 mh('menu.saveDish', { kind: 'packs', item: { id: 'p2', img: P2_IMG } }); // 还原，供后续用例使用
 
+// 首页轮播图：商家整组保存（图片/标题/跳转），数组顺序即展示顺序
+mh('menu.saveBanners', { items: [
+  { cap: '第一张', sub: '副标题1', img: '/images/base/all.jpg' },
+  { cap: '第二张', img: '/images/base/all.jpg', link: 'recharge' },
+  { cap: '第三张', img: '/images/base/all.jpg', link: 'menu', on: false }
+] });
+const bns = mh('menu.get').banners;
+t('轮播图整组保存：按提交顺序落库（sort 1/2/3）',
+  bns.length === 3 && bns[0].cap === '第一张' && bns[0].sort === 1 && bns[2].sort === 3, JSON.stringify(bns));
+t('轮播图未指定跳转时按位置兜底（第 1 张=优惠券）', bns[0].link === 'coupons');
+t('轮播图保留商家指定的跳转与隐藏开关', bns[1].link === 'recharge' && bns[2].on === false);
+mh('menu.saveBanners', { items: [{ cap: '只剩一张', img: '/images/base/all.jpg', link: 'menu' }] });
+t('轮播图减少张数时整组覆盖（不留脏数据）', (() => {
+  const b = mh('menu.get').banners;
+  return b.length === 1 && b[0].cap === '只剩一张' && b[0].link === 'menu' && b[0].sort === 1;
+})());
+t('轮播图非法跳转不原样入库（按位置兜底）', (() => {
+  mh('menu.saveBanners', { items: [{ cap: 'x', img: '/images/base/all.jpg', link: 'javascript:alert(1)' }] });
+  return mh('menu.get').banners[0].link === 'coupons';
+})());
+// 还原默认 3 张，避免影响其他用例
+mh('menu.saveBanners', { items: [
+  { cap: '招牌 · 霸王辣啵啵鱼', sub: '鲜辣入魂', img: '/images/base/霸王辣啵啵鱼.jpg', link: 'coupons' },
+  { cap: '番茄辣啵啵鱼', sub: '不辣', img: '/images/base/番茄辣啵啵鱼.jpg', link: 'recharge' },
+  { cap: '自选配菜柜', sub: '按份自选', img: '/images/base/all.jpg', link: 'menu' }
+] });
+
 // 图片字段全覆盖：锅底 / 饮料 / 配菜柜条目 都能单独设图，且不破坏原有回退规则
 t('imgOf 无自有图时按命名规则回退(配菜分区)', util.imgOf('油麦菜', '油麦菜', 2) === '/images/2yuan/油麦菜.jpg');
 t('imgOf 有自有图时优先用自己的', util.imgOf({ name: '油麦菜', img: 'cloud://x/y.jpg' }, '油麦菜', 2) === 'cloud://x/y.jpg');
@@ -281,20 +314,16 @@ t('订单无券面额内配菜/饮料时用券被拒', (() => {
   return r0.ok === false && /没有 3 元及以内/.test(r0.msg);
 })());
 t('抵用券一次性核销', mock.db().user.couponList.find(c => c.id === c3.id).used === true);
-/* 新人券：堂食 / 自提 / 外送 各一张，面额 10 元，领取后一个月内有效 */
+/* 新人券：堂食 / 自提 / 外送 各一张，默认各 10 元、领取后 30 天有效（均可后台配置） */
 const p2 = n => (n < 10 ? '0' + n : '' + n);
-const nbExpExpect = (() => {
-  const now = new Date(), y = now.getFullYear(), n0 = now.getMonth(), day = now.getDate();
-  const tm = (n0 + 1) % 12, ty = y + (n0 + 1 > 11 ? 1 : 0);
-  const last = new Date(ty, tm + 1, 0).getDate();
-  return ty + '-' + p2(tm + 1) + '-' + p2(Math.min(day, last));
-})();
+const dayStr = n => { const d = new Date(); d.setDate(d.getDate() + n); return d.getFullYear() + '-' + p2(d.getMonth() + 1) + '-' + p2(d.getDate()); };
+const nbExpExpect = dayStr(30);
 t('新人券三张：堂食/自取/外送各一张、各 10 元', (() => {
   const nbs = (mock.db().user.couponList || []).filter(c => c.wd === 0);
   return nbs.length === 3 && ['堂食', '自提', '外送'].every(sc => nbs.filter(c => c.scope === sc).length === 1)
     && nbs.every(c => c.amt === 10);
 })(), JSON.stringify((mock.db().user.couponList || []).filter(c => c.wd === 0)));
-t('新人券有效期＝领取后一个月（自然月，1/31 也不会漏到 3 月）', (mock.db().user.couponList || []).filter(c => c.wd === 0).every(c => c.exp === nbExpExpect), nbExpExpect);
+t('新人券有效期＝领取当天 + 配置天数（默认 30 天）', (mock.db().user.couponList || []).filter(c => c.wd === 0).every(c => c.exp === nbExpExpect), nbExpExpect);
 t('新人堂食券不能用于外卖单（分场景校验）', (() => {
   const r0 = mh('order.create', { items: [{ cat: '锅底', name: '香辣啵啵鱼', qty: 1 }], type: '外送', contact: '13700001234', address: '重庆市永川区中山路街道昌州大道东段789号附近', lat: 29.36, lng: 105.93, usePoints: false, couponId: 'nb_dine', fee: 3, total: 19 });
   return r0.ok === false && /仅限堂食/.test(r0.msg);
@@ -365,28 +394,36 @@ t('新人券用掉一张不影响另外两张', (() => {
   return list.find(c => c.id === 'nb_dine').used === true && list.filter(c => c.wd === 0 && !c.used).length >= 1;
 })());
 
-t('演示层：后台把新人券设为 0 后不再补发（0 = 停发）', (() => {
+t('演示层：单场景填 0 只停发该场景（堂食0 / 自提10）', (() => {
   const d = mock.db();
-  const bak = d.rules.newUserCoupon;
+  const bak = JSON.parse(JSON.stringify(d.rules));
   d.user.couponList = (d.user.couponList || []).filter(c => c.wd !== 0);
   d.user.nbIssued = false;
-  mh('settings.save', { rules: Object.assign({}, d.rules, { newUserCoupon: 0 }) });
+  mh('settings.save', { rules: Object.assign({}, d.rules, { nbDineAmt: 0, nbPickAmt: 10, nbDeliverAmt: 10 }) });
   const r0 = mh('user.get');
-  const had = (r0.user.couponList || []).some(c => c.wd === 0);
-  mh('settings.save', { rules: Object.assign({}, mock.db().rules, { newUserCoupon: bak }) });
-  return !had;
+  const nbs = (r0.user.couponList || []).filter(c => c.wd === 0);
+  const hadDine = nbs.some(c => c.id === 'nb_dine');
+  const hadPick = nbs.some(c => c.id === 'nb_pick');
+  mh('settings.save', { rules: bak });
+  return !hadDine && hadPick && nbs.length === 2;
 })());
 
-t('演示层：面额跟随后台配置（设 12 → 补发 12 元 × 3 张）', (() => {
+t('演示层：三类券金额/天数各自独立（12元7天 / 8元15天 / 6元45天）', (() => {
   const d = mock.db();
-  const bak = d.rules.newUserCoupon;
+  const bak = JSON.parse(JSON.stringify(d.rules));
   d.user.couponList = (d.user.couponList || []).filter(c => c.wd !== 0);
   d.user.nbIssued = false;
-  mh('settings.save', { rules: Object.assign({}, d.rules, { newUserCoupon: 12 }) });
-  const r1 = mh('user.get');
-  const nbs = (r1.user.couponList || []).filter(c => c.wd === 0);
-  mh('settings.save', { rules: Object.assign({}, mock.db().rules, { newUserCoupon: bak }) });
-  return nbs.length === 3 && nbs.every(c => c.amt === 12);
+  mh('settings.save', { rules: Object.assign({}, d.rules, {
+    nbDineAmt: 12, nbPickAmt: 8, nbDeliverAmt: 6,
+    nbDineDays: 7, nbPickDays: 15, nbDeliverDays: 45
+  }) });
+  const nbs = (mh('user.get').user.couponList || []).filter(c => c.wd === 0);
+  const byId = id => nbs.find(c => c.id === id) || {};
+  const ok = byId('nb_dine').amt === 12 && byId('nb_dine').exp === dayStr(7)
+    && byId('nb_pick').amt === 8 && byId('nb_pick').exp === dayStr(15)
+    && byId('nb_deliver').amt === 6 && byId('nb_deliver').exp === dayStr(45);
+  mh('settings.save', { rules: bak });
+  return ok;
 })());
 
 // 老数据迁移：单张通用 newbie 券 → 三张分场景券（未使用的按原面额补，已用掉的不再补）
@@ -450,6 +487,14 @@ mh('menu.saveDish', { kind: 'guodi', item: { id: 'g1', name: '霸王辣啵啵鱼
 // 邀请
 t('invite.info 返回邀请码', mh('invite.info').code === 'BB8888');
 t('invite.bind 演示模式返回 ok', mh('invite.bind', { code: 'BB1234' }).ok === true);
+t('invite.info 返回邀请奖励金额（默认 5 元，不再返回积分）', (() => {
+  const r = mh('invite.info');
+  return r.reward === 5 && r.records[0].reward.indexOf('元') > -1 && r.records[0].reward.indexOf('积分') < 0;
+})(), JSON.stringify(mh('invite.info')));
+t('invite.qrcode 演示模式给出明确提示（不返回假图）', (() => {
+  const r = mh('invite.qrcode');
+  return r.ok === false && /演示模式/.test(r.msg);
+})());
 
 // 菜品/分区/设置保存
 mh('menu.saveDish', { kind: 'guodi', item: { id: 'g1', name: '霸王辣啵啵鱼', price: 25, sub: 'x', intro: 'y', status: 'on' } });
@@ -814,6 +859,26 @@ t('首页含首次授权弹层(getPhoneNumber)', homeWxmlSrc.indexOf('getPhoneNu
 t('首页含隐私政策同意弹窗(同意/仅浏览)', homeWxmlSrc.indexOf('隐私政策提示') > -1 && homeWxmlSrc.indexOf('agreePrivacy') > -1 && homeWxmlSrc.indexOf('不同意，仅浏览') > -1);
 const checkoutJsSrc = fs.readFileSync(path.join(ROOT, 'miniprogram/pages/checkout/index.js'), 'utf8');
 t('结算页默认带出用户联系信息(fillDefaultContact)', checkoutJsSrc.indexOf('fillDefaultContact') > -1);
+// 首页是 tab 页：商家后台改完轮播图/套餐，返回首页时不会重新 onLoad，必须靠 onShow 刷新
+const homeJsSrc = fs.readFileSync(path.join(ROOT, 'miniprogram/pages/home/index.js'), 'utf8');
+const homeJson = JSON.parse(fs.readFileSync(path.join(ROOT, 'miniprogram/pages/home/index.json'), 'utf8'));
+t('首页 onShow 会重新铺菜单（后台改完轮播图/套餐返回即生效）',
+  /onShow\(\)[\s\S]{0,300}?refreshMenu\(\)/.test(homeJsSrc) && homeJsSrc.indexOf('applyMenu(menu)') > -1);
+t('首页支持下拉刷新（商家自看效果的兜底）',
+  homeJson.enablePullDownRefresh === true && /onPullDownRefresh\(\)/.test(homeJsSrc));
+t('首页兼容邀请分享链接(?inviter=)与邀请小程序码(scene=i=邀请码)',
+  homeJsSrc.indexOf('inviterOf') > -1 && homeJsSrc.indexOf('options.scene') > -1 && /i=\(\[A-Za-z0-9\]\+\)/.test(homeJsSrc));
+const inviteJsSrc = fs.readFileSync(path.join(ROOT, 'miniprogram/pages/invite/index.js'), 'utf8');
+const inviteWxmlSrc = fs.readFileSync(path.join(ROOT, 'miniprogram/pages/invite/index.wxml'), 'utf8');
+t('邀请页支持链接分享（好友/朋友圈）与小程序码保存相册',
+  inviteJsSrc.indexOf('onShareAppMessage') > -1 && inviteJsSrc.indexOf('onShareTimeline') > -1
+  && inviteJsSrc.indexOf("call('invite.qrcode')") > -1 && inviteJsSrc.indexOf('saveImageToPhotosAlbum') > -1
+  && inviteWxmlSrc.indexOf('保存到相册') > -1);
+const settingsWxmlSrc = fs.readFileSync(path.join(ROOT, 'miniprogram/pages/merchant/settings.wxml'), 'utf8');
+t('设置页：三类券各自金额/天数 + 邀请奖励（元），已移除积分奖励输入',
+  ['nbDineAmt', 'nbPickAmt', 'nbDeliverAmt', 'nbDineDays', 'nbPickDays', 'nbDeliverDays', 'inviteReward']
+    .every(k => settingsWxmlSrc.indexOf('data-k="' + k + '"') > -1)
+  && settingsWxmlSrc.indexOf('inviterPoints') < 0);
 const profileWxmlSrc = fs.readFileSync(path.join(ROOT, 'miniprogram/pages/profile/index.wxml'), 'utf8');
 t('我的页展示昵称与隐私政策入口', profileWxmlSrc.indexOf('隐私服务政策') > -1 && profileWxmlSrc.indexOf('user.nick') > -1);
 
@@ -987,6 +1052,14 @@ section('Part3 云函数服务端逻辑');
     getWXContext: () => ({ OPENID: CURRENT_OPENID }),
     database: () => dbInst,
     // 云支付桩：返回微信下单成功结构，供真实支付链路测试
+    // 云调用桩：小程序码生成 / 云存储（invite.qrcode 测试用）
+    openapi: {
+      wxacode: {
+        async getUnlimited(p) { return { buffer: Buffer.from('PNG'), scene: p.scene, page: p.page }; }
+      }
+    },
+    async uploadFile(p) { return { fileID: 'cloud://invite.png', cloudPath: p.cloudPath }; },
+    async downloadFile() { return { fileContent: Buffer.from('PNG') }; },
     cloudPay: {
       async unifiedOrder(p) {
         payCalls.push(p);
@@ -1163,14 +1236,36 @@ t('云函数 init 建集合+写种子', r0.ok === true && (r0.created.length + r
     t('U3 未支付前邀请奖励不发放', (await call('invite.info')).count === 0);
     await call('pay.create', { bizType: 'order', no: oU3.no }); // U3 支付首单（锅底19+配菜3+大盒2=24）
     CURRENT_OPENID = 'openid-U1';
+    const uAfterPayInvite = (await call('user.get')).user;
+    // U1：会员单积分20 + 套餐42 + 下线消费返24（U3 自提单含 2 元大打包盒）；首单奖励要等「已完成」
+    const balBeforeInvite = uAfterPayInvite.balance;
+    t('好友支付首单不立即发奖励（仅下线返24积分，余额不变）', uAfterPayInvite.points === 20 + 42 + 24 && uAfterPayInvite.invited === 0,
+      'points=' + uAfterPayInvite.points + ' balance=' + uAfterPayInvite.balance + ' invited=' + uAfterPayInvite.invited);
+    t('支付后邀请记录仍为「待首单」', (await call('invite.info')).count === 0);
+    // 商家把新人首单标记为已完成 → 5 元奖励到账（100 积分奖励已取消）
+    await call('order.updateStatus', { no: oU3.no, status: '已完成' });
     const uAfterInvite = (await call('user.get')).user;
-    // U1：会员单积分20 + 套餐42 + 好友首单奖励100 + 下线消费返24（U3 自提单含 2 元大打包盒）
-    t('好友支付首单后 U1 得100积分+下线返24+套餐42', uAfterInvite.points === 20 + 42 + 100 + 24 && uAfterInvite.invited === 1,
-      'points=' + uAfterInvite.points + ' invited=' + uAfterInvite.invited);
+    t('好友首单完成后 U1 得 5 元余额，不再加 100 积分', Math.abs(uAfterInvite.balance - (balBeforeInvite + 5)) < 0.001 && uAfterInvite.points === 20 + 42 + 24 && uAfterInvite.invited === 1,
+      'balance=' + balBeforeInvite + '->' + uAfterInvite.balance + ' points=' + uAfterInvite.points + ' invited=' + uAfterInvite.invited);
     const u1Logs = (await call('user.pointsLog')).logs;
-    t('积分流水含「下线消费返积分」明细', u1Logs.some(l => l.reason.indexOf('下线消费返积分') > -1) && u1Logs.some(l => l.reason.indexOf('邀请好友完成首单') > -1));
+    t('积分流水含「下线消费返积分」，且没有邀请积分奖励', u1Logs.some(l => l.reason.indexOf('下线消费返积分') > -1)
+      && !u1Logs.some(l => l.reason.indexOf('邀请好友完成首单') > -1), JSON.stringify(u1Logs.slice(0, 3)));
+    const u1BalLogs = (await call('user.balanceLogs')).logs;
+    t('余额流水含邀请奖励 5 元', u1BalLogs.some(l => l.reason.indexOf('邀请好友首单完成') > -1 && l.delta === 5), JSON.stringify(u1BalLogs.slice(0, 2)));
+    // 重复点「已完成」：invites 状态已发放，不能重复到账
+    await call('order.updateStatus', { no: oU3.no, status: '已完成' });
+    t('重复标记已完成不重复发奖励', Math.abs((await call('user.get')).user.balance - (balBeforeInvite + 5)) < 0.001);
     const ii = await call('invite.info');
-    t('invite.info 统计已发放1人', ii.count === 1, JSON.stringify(ii));
+    t('invite.info 统计已发放1人', ii.count === 1 && ii.records[0].name, JSON.stringify(ii));
+    // 首单退款：已发的 5 元邀请奖励要扣回，防止「完成 → 拿奖励 → 退款」套利
+    const rfInv = await call('order.refund', { no: oU3.no });
+    const uAfterRf = (await call('user.get')).user;
+    t('首单退款撤销邀请奖励（余额扣回、邀请人数回退）',
+      rfInv.ok === true && Math.abs(uAfterRf.balance - balBeforeInvite) < 0.001 && uAfterRf.invited === 0,
+      JSON.stringify({ ok: rfInv.ok, balance: uAfterRf.balance, invited: uAfterRf.invited }));
+    const iiRf = await call('invite.info');
+    t('退款后邀请记录置「已撤销」且不再计入已发放',
+      iiRf.count === 0 && iiRf.records[0].status === '已撤销', JSON.stringify(iiRf));
 
     // 未支付超时自动关单（人为把 expiredAt 拨到过去）
     const oExp = await call('order.create', { items: [{ cat: '锅底', name: '香辣啵啵鱼', qty: 1 }], type: '堂食' });
@@ -1189,7 +1284,7 @@ t('云函数 init 建集合+写种子', r0.ok === true && (r0.created.length + r
     t('会员列表返回3人', mem.ok && mem.members.length === 3, String(mem.members.length));
     await call('admin.adjustPoints', { phone: '13800006621', delta: 50 });
     const uAdj = (await call('user.get')).user;
-    t('商家手动调积分+50生效', uAdj.points === 186 + 50, 'points=' + uAdj.points);
+    t('商家手动调积分+50生效', uAdj.points === 86 + 50, 'points=' + uAdj.points);
 
     // ===== 真实微信支付链路（临时打开 ENABLED，cloudPay 用桩）=====
     const payCfg = require(path.join(ROOT, 'cloudfunctions/api/pay.js')).PAY;
@@ -1209,7 +1304,7 @@ t('云函数 init 建集合+写种子', r0.ok === true && (r0.created.length + r
     const o3paid = (await call('order.detail', { no: o3.no })).order;
     t('回调后订单标记已支付并转待接单', o3paid.paid === true && o3paid.status === '待接单', JSON.stringify({ p: o3paid.paid, s: o3paid.status }));
     const ptAfter = (await call('user.get')).user.points;
-    t('回调后累积分 236+17=253', ptAfter === 236 + Math.round(p3.amount), 'points=' + ptAfter);
+    t('回调后累积分 136+17=153', ptAfter === 136 + Math.round(p3.amount), 'points=' + ptAfter);
 
     // 重复回调：幂等，不重复发积分
     const cb2 = await cloudApi.main({ returnCode: 'SUCCESS', resultCode: 'SUCCESS', outTradeNo: p3.outTradeNo, totalFee: Math.round(p3.amount * 100) });
@@ -1451,6 +1546,25 @@ t('云函数 init 建集合+写种子', r0.ok === true && (r0.created.length + r
     const packWithTok = await call('menu.saveDish', { kind: 'packs', item: { name: '带密码套餐X', price: 1 }, pwdToken: goodPwd.token });
     const packDelTok = await call('menu.deleteDish', { kind: 'packs', id: (await call('menu.get')).packs.find(x => x.name === '带密码套餐X')._id, pwdToken: goodPwd.token });
     t('云端：带凭证可增删套餐', packWithTok.ok === true && packDelTok.ok === true, JSON.stringify([packWithTok, packDelTok]));
+
+    /* ---- 首页轮播图：店长整组保存，顺序即展示顺序 ---- */
+    const bnNoPwd = await call('menu.saveBanners', { items: [] });
+    t('云端：轮播图保存不带设置密码被拒', bnNoPwd.ok === false && /设置密码/.test(bnNoPwd.msg) && bnNoPwd.pwdRequired === true, JSON.stringify(bnNoPwd));
+    const bnSave = await call('menu.saveBanners', { items: [
+      { cap: '首页A', sub: 'a', img: 'cloud://x/a.jpg' },
+      { cap: '首页B', img: 'cloud://x/b.jpg', link: 'recharge' },
+      { cap: '首页C', img: 'cloud://x/c.jpg', link: 'menu' }
+    ], pwdToken: goodPwd.token });
+    const mBn = await call('menu.get');
+    t('云端：轮播图整组保存并按下标顺序返回',
+      bnSave.ok === true && mBn.banners.length === 3 && mBn.banners[0].cap === '首页A'
+      && mBn.banners[1].link === 'recharge' && mBn.banners[1].sort === 2 && mBn.banners[2].on === true,
+      JSON.stringify(mBn.banners));
+    t('云端：轮播图未指定跳转按位置兜底（第 1 张=优惠券）', mBn.banners[0].link === 'coupons');
+    const bnShrink = await call('menu.saveBanners', { items: [{ cap: '只剩一张', img: 'cloud://x/a.jpg' }], pwdToken: goodPwd.token });
+    const mBn2 = await call('menu.get');
+    t('云端：轮播图减少张数时删除多余文档',
+      bnShrink.ok === true && mBn2.banners.length === 1 && mBn2.banners[0].cap === '只剩一张', JSON.stringify(mBn2.banners));
     CURRENT_OPENID = 'openid-boss';
     const tokCrossId = await call('settings.save', { rules: { mon: 3 }, pwdToken: goodPwd.token });
     CURRENT_OPENID = 'openid-U1';
@@ -1586,23 +1700,30 @@ t('云函数 init 建集合+写种子', r0.ok === true && (r0.created.length + r
     const guodiAfterDel = (await call('menu.get')).guodi;
     t('debug.testDish 可删除测试商品', tdDel.ok === true && tdDel.removed === 1 && !guodiAfterDel.some(d => /^支付测试锅底/.test(d.name)), JSON.stringify(tdDel));
 
-    // 新人券面额完全由管理员自定义（后台「营销设置 → 新人券（元）」），0 = 停发，上限 100
+    // 新人券：三类场景金额/有效天数各自配置（后台「设置 → 新人券」），单场景 0 = 停发，上限 100 元 / 365 天
     const baseRules = (await call('menu.get')).rules;
     const baseStore = (await call('menu.get')).store;
     const saveRules = patch => call('settings.save', { store: baseStore, rules: Object.assign({}, baseRules, patch) });
+    const p2c = n => (n < 10 ? '0' + n : '' + n);
+    const dayStrC = n => { const d = new Date(); d.setDate(d.getDate() + n); return d.getFullYear() + '-' + p2c(d.getMonth() + 1) + '-' + p2c(d.getDate()); };
     CURRENT_OPENID = 'openid-U1';
-    await saveRules({ newUserCoupon: 25 });
+    await saveRules({ nbDineAmt: 25, nbPickAmt: 20, nbDeliverAmt: 15, nbDineDays: 10, nbPickDays: 20, nbDeliverDays: 45 });
     CURRENT_OPENID = 'openid-U11';
     const u25 = await call('user.get');
-    t('新人券面额可自定义（后台设 25 → 新用户发 3 张 25 元券）', (() => {
+    t('三类券金额独立配置（堂食25 / 自提20 / 外卖15）', (() => {
       const nbs = (u25.user.couponList || []).filter(c => c.wd === 0);
-      return nbs.length === 3 && nbs.every(c => c.amt === 25);
+      const byId = id => nbs.find(c => c.id === id) || {};
+      return nbs.length === 3 && byId('nb_dine').amt === 25 && byId('nb_pick').amt === 20 && byId('nb_deliver').amt === 15;
     })(), JSON.stringify(u25.user.couponList));
-    t('新人券自带一个月有效期（exp 为合法日期）', (u25.user.couponList || []).filter(c => c.wd === 0).every(c => /^\d{4}-\d{2}-\d{2}$/.test(c.exp || '')), JSON.stringify(u25.user.couponList));
-    CURRENT_OPENID = 'openid-U1'; await saveRules({ newUserCoupon: 8 });
+    t('三类券有效天数独立配置（10 / 20 / 45 天）', (() => {
+      const nbs = (u25.user.couponList || []).filter(c => c.wd === 0);
+      const byId = id => nbs.find(c => c.id === id) || {};
+      return byId('nb_dine').exp === dayStrC(10) && byId('nb_pick').exp === dayStrC(20) && byId('nb_deliver').exp === dayStrC(45);
+    })(), JSON.stringify((u25.user.couponList || []).filter(c => c.wd === 0)));
+    CURRENT_OPENID = 'openid-U1'; await saveRules({ nbDineAmt: 8, nbPickAmt: 8, nbDeliverAmt: 8 });
     CURRENT_OPENID = 'openid-U11';
     const u8 = await call('user.get');
-    t('后台改面额后未使用的新人券同步（25 → 8，三张都跟）', (u8.user.couponList || []).filter(c => c.wd === 0).every(c => c.amt === 8), JSON.stringify(u8.user.couponList));
+    t('后台改面额后未使用的新人券同步（三类都跟到 8）', (u8.user.couponList || []).filter(c => c.wd === 0).every(c => c.amt === 8), JSON.stringify(u8.user.couponList));
     // 分场景：堂食券只能抵堂食单，外卖券不能抵堂食单
     const scDine = await call('order.create', { items: [{ cat: '锅底', name: '香辣啵啵鱼', qty: 1 }], type: '堂食', couponId: 'nb_deliver' });
     t('云端拦截：外卖券用于堂食单被拒', scDine.ok === false && /仅限外送/.test(scDine.msg), scDine.msg);
@@ -1621,13 +1742,45 @@ t('云函数 init 建集合+写种子', r0.ok === true && (r0.created.length + r
     t('会员优惠＝券后余额88折且单次最高减5（64−8=56 → 6.72 封顶 5）',
       memOrder.ok && memDetail.order.couponOff === 8 && memDetail.order.memberOff === 5 && memOrder.total === 51,
       JSON.stringify(memDetail.order));
-    CURRENT_OPENID = 'openid-U1'; await saveRules({ newUserCoupon: 0 });
+    CURRENT_OPENID = 'openid-U1'; await saveRules({ nbDineAmt: 0, nbPickAmt: 0, nbDeliverAmt: 0 });
     CURRENT_OPENID = 'openid-U12';
     const u0 = await call('user.get');
-    t('新人券填 0 = 停止发放（新用户不再有新人券）', !(u0.user.couponList || []).some(c => c.wd === 0), JSON.stringify(u0.user.couponList));
-    CURRENT_OPENID = 'openid-U1'; await saveRules({ newUserCoupon: 999 });
-    t('新人券面额服务端夹紧上限 100（防手误多打个 0）', (await call('menu.get')).rules.newUserCoupon === 100, String((await call('menu.get')).rules.newUserCoupon));
-    await saveRules({ newUserCoupon: baseRules.newUserCoupon });
+    t('三类券都填 0 = 停止发放（新用户不再有新人券）', !(u0.user.couponList || []).some(c => c.wd === 0), JSON.stringify(u0.user.couponList));
+    CURRENT_OPENID = 'openid-U1'; await saveRules({
+      nbDineAmt: 999, nbPickAmt: 999, nbDeliverAmt: 999,
+      nbDineDays: 999, nbPickDays: 999, nbDeliverDays: 999
+    });
+    const clamped = (await call('menu.get')).rules;
+    t('金额/天数服务端夹紧（金额≤100、天数≤365）',
+      clamped.nbDineAmt === 100 && clamped.nbPickAmt === 100 && clamped.nbDeliverAmt === 100
+      && clamped.nbDineDays === 365 && clamped.nbPickDays === 365 && clamped.nbDeliverDays === 365,
+      JSON.stringify({ a: [clamped.nbDineAmt, clamped.nbPickAmt, clamped.nbDeliverAmt], d: [clamped.nbDineDays, clamped.nbPickDays, clamped.nbDeliverDays] }));
+    await saveRules({ nbDineAmt: baseRules.nbDineAmt, nbPickAmt: baseRules.nbPickAmt, nbDeliverAmt: baseRules.nbDeliverAmt, nbDineDays: baseRules.nbDineDays, nbPickDays: baseRules.nbPickDays, nbDeliverDays: baseRules.nbDeliverDays });
+
+    // 新人判断 / 防重复领：同一手机号只算一次新人
+    CURRENT_OPENID = 'openid-U2';
+    await call('user.login', { phone: '13900002222' });   // U2 已用该手机号领过券
+    CURRENT_OPENID = 'openid-UX';
+    const ux = await call('user.get');
+    t('新微信号首次进入正常发券', (ux.user.couponList || []).filter(c => c.wd === 0).length === 3);
+    const bpX = await call('user.bindPhone', { phone: '13900002222' });
+    t('绑定已被领过的手机号 → 撤销未使用新人券（防换号重领）',
+      bpX.ok === true && !(bpX.user.couponList || []).some(c => c.wd === 0 && !c.used) && bpX.user.nbBlocked === true,
+      JSON.stringify({ coupons: (bpX.user.couponList || []).length, blocked: bpX.user.nbBlocked }));
+    // 已消费账号不能再接受邀请（避免老客互相绑定刷 5 元）
+    CURRENT_OPENID = 'openid-U14';
+    await call('user.get');
+    const o14 = await call('order.create', { items: [{ cat: '锅底', name: '香辣啵啵鱼', qty: 1 }], type: '堂食' });
+    await call('pay.create', { bizType: 'order', no: o14.no });
+    const b14 = await call('invite.bind', { code: u1info.code });
+    t('已完成消费的账号不能再接受邀请', b14.ok === false && /消费/.test(b14.msg), JSON.stringify(b14));
+
+    // 邀请小程序码：与桌码共用云调用，生成后缓存复用
+    CURRENT_OPENID = 'openid-U1';
+    const qr1 = await call('invite.qrcode');
+    t('邀请小程序码生成成功并返回 base64 / fileID', qr1.ok === true && qr1.code && qr1.base64 === Buffer.from('PNG').toString('base64') && qr1.fileID === 'cloud://invite.png', JSON.stringify(qr1));
+    const qr2 = await call('invite.qrcode');
+    t('同一邀请码复用已生成的二维码', qr2.ok === true && qr2.cached === true && qr2.base64 === qr1.base64, JSON.stringify(qr2));
 
     // 堂食桌号进入商家视图：支付后商家订单列表直接带桌号（后厨按桌送餐）
     const tOrder = await call('order.create', { items: [{ cat: '锅底', name: '香辣啵啵鱼', qty: 1 }], type: '堂食', tableNo: 'B8' });

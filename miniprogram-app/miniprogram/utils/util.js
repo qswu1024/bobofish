@@ -89,14 +89,14 @@ function cartCount() {
   const app = getApp();
   return ((app && app.globalData.cart) || []).reduce((s, i) => s + (i.qty || 0), 0);
 }
-// 可用优惠券数：未使用且未过期（新人券按领取后一个月到期，会员券按指定日期）
+// 可用优惠券数：未使用且未过期（新人券按各自配置的天数到期，会员券按指定日期）
 function couponCount(u) {
   if (!u) return 0;
   const today = dateStr();
   return (u.couponList || []).filter(c => !c.used && !couponExpired(c, today)
     && (c.wd === 0 || (c.date && c.date >= today))).length;
 }
-// 新人券有效期：领取后一个月（exp 为 YYYY-MM-DD，当天仍可用）；无 exp 视为长期有效（老数据）
+// 新人券有效期：领取当天 + 配置天数（exp 为 YYYY-MM-DD，当天仍可用）；无 exp 视为长期有效（老数据）
 function couponExpired(c, today) {
   return !!(c && c.exp) && String(c.exp) < (today || dateStr());
 }
@@ -196,7 +196,9 @@ function feeTipOf(store, eatType, items, packs) {
    否则商家改配置（比如把「折扣最高减」填 0）或字段缺失时，页面价和实收价会各算一套 */
 const RULES_DEFAULT = {
   earnPerYuan: 1, pointsPerYuan: 100, maxDeductRatio: 50,
-  newUserCoupon: 10, inviterPoints: 100,
+  newUserCoupon: 10, inviteReward: 5,
+  nbDineAmt: 10, nbPickAmt: 10, nbDeliverAmt: 10,
+  nbDineDays: 30, nbPickDays: 30, nbDeliverDays: 30,
   discount: 88, maxOff: 5, fee: 8, mon: 3, wed: 5
 };
 function normRules(r) {
@@ -208,6 +210,13 @@ function normRules(r) {
   };
   const out = {};
   Object.keys(RULES_DEFAULT).forEach(k => { out[k] = n(r[k], RULES_DEFAULT[k]); });
+  // 老数据只有 newUserCoupon：三类金额没单独配置时跟随它（0 = 停发也要跟随，不能用默认 10 顶掉）
+  const legacy = (r.newUserCoupon === undefined || r.newUserCoupon === null || r.newUserCoupon === '')
+    ? RULES_DEFAULT.newUserCoupon : n(r.newUserCoupon, RULES_DEFAULT.newUserCoupon);
+  ['nbDineAmt', 'nbPickAmt', 'nbDeliverAmt'].forEach(k => {
+    const has = r[k] !== undefined && r[k] !== null && r[k] !== '' && isFinite(Number(r[k]));
+    if (!has) out[k] = legacy;
+  });
   // 折算相关为 0 时没有意义（0 元兑 1 元会算出 Infinity），回落到默认
   if (!(out.pointsPerYuan > 0)) out.pointsPerYuan = RULES_DEFAULT.pointsPerYuan;
   if (!(out.maxDeductRatio > 0)) out.maxDeductRatio = RULES_DEFAULT.maxDeductRatio;

@@ -4,7 +4,7 @@
 module.exports = {
   settings: [
     { _id: 'store', open: true, hours: '10:00 - 21:30', minOrder: 20, deliveryFee: 0, packBigFee: 2, packRiceFee: 1, phone: '13882709647', addr: 'HMC华茂中心 F1', notice: '今日鲜鱼已到店！霸王辣啵啵鱼第二份锅底半价，欢迎下单～' },
-    { _id: 'rules', earnPerYuan: 1, pointsPerYuan: 20, maxDeductRatio: 50, newUserCoupon: 10, inviterPoints: 100, discount: 88, maxOff: 5, fee: 8, mon: 3, wed: 5, rcOn: true, rcTiers: [{ r: 100, g: 6 }, { r: 200, g: 15 }, { r: 300, g: 25 }] }
+    { _id: 'rules', earnPerYuan: 1, pointsPerYuan: 20, maxDeductRatio: 50, newUserCoupon: 10, nbDineAmt: 10, nbPickAmt: 10, nbDeliverAmt: 10, nbDineDays: 30, nbPickDays: 30, nbDeliverDays: 30, inviteReward: 5, discount: 88, maxOff: 5, fee: 8, mon: 3, wed: 5, rcOn: true, rcTiers: [{ r: 100, g: 6 }, { r: 200, g: 15 }, { r: 300, g: 25 }] }
   ],
   guodi: [
     { id: 'g1', name: '霸王辣啵啵鱼', price: 23, sub: '招牌必点 · 鲜辣入魂', intro: '霸王辣锅底料包 200g · 无骨龙利鱼片 250g', hot: true, status: 'on', sort: 1, img: '/images/base/霸王辣啵啵鱼.jpg' },
@@ -46,9 +46,9 @@ module.exports = {
     { id: 'p6', name: '全家福3人餐', tag: '老少皆宜', desc: '任意锅底×1 · 3元区×4 · 4元区×4 · 饮料×3', price: 55, orig: 67, calc: { pot: 1, sides: [[3, 4], [4, 4]], drinks: 3 }, detail: ['任意锅底 ×1（含2人主食）', '3元区配菜 ×4', '4元区配菜 ×4', '饮料 ×3'] }
   ],
   banners: [
-    { cap: '招牌 · 霸王辣啵啵鱼', sub: '鲜辣入魂 · 含2人主食 23.00元/锅', img: '/images/base/霸王辣啵啵鱼.jpg', sort: 1 },
-    { cap: '番茄辣啵啵鱼 · 酸甜不辣', sub: '老人小孩都爱吃', img: '/images/base/番茄辣啵啵鱼.jpg', sort: 2 },
-    { cap: '自选配菜柜 · 分区计价', sub: '2/3/4/10 元 · 按份自选', img: '/images/base/all.jpg', sort: 3 }
+    { cap: '招牌 · 霸王辣啵啵鱼', sub: '鲜辣入魂 · 含2人主食 23.00元/锅', img: '/images/base/霸王辣啵啵鱼.jpg', sort: 1, link: 'coupons' },
+    { cap: '番茄辣啵啵鱼 · 酸甜不辣', sub: '老人小孩都爱吃', img: '/images/base/番茄辣啵啵鱼.jpg', sort: 2, link: 'recharge' },
+    { cap: '自选配菜柜 · 分区计价', sub: '2/3/4/10 元 · 按份自选', img: '/images/base/all.jpg', sort: 3, link: 'menu' }
   ],
   notices: [
     { title: '门店最新公告', time: '今日', content: '今日鲜鱼已到店！霸王辣啵啵鱼第二份锅底半价，欢迎下单～' },

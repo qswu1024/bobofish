@@ -1,15 +1,27 @@
-// 商家营销：充值活动配置 + 活动套餐管理（增/改/删全字段）
+// 商家营销：充值活动配置 + 活动套餐管理（增/改/删全字段）+ 首页轮播图
 const api = require('../../utils/api');
 const util = require('../../utils/util');
 const pack = require('../../utils/pack');
 const pwd = require('../../utils/pwd');
 const nav = require('./nav');
 
+// 轮播图点击后的去向（与小程序首页 BN_GO、云函数 menu.saveBanners 的白名单一致）
+const LINK_OPTS = [
+  { k: 'coupons', t: '优惠券' },
+  { k: 'recharge', t: '充值' },
+  { k: 'menu', t: '外卖点餐' },
+  { k: 'member', t: '会员中心' },
+  { k: 'points', t: '我的积分' }
+];
+const LINK_DEFAULT = ['coupons', 'recharge', 'menu'];
+const linkText = k => (LINK_OPTS.find(o => o.k === k) || LINK_OPTS[2]).t;
+
 Page(Object.assign({}, nav, {
   data: Object.assign(nav.data(), {
     cur: '/pages/merchant/mkt',
     rcOn: true, tiers: [],
-    packs: [], psheet: null, pshow: false
+    packs: [], psheet: null, pshow: false,
+    banners: [], bsheet: null, bshow: false, bidx: -1, linkOpts: LINK_OPTS
   }),
   onShow() {
     if (!nav.guard()) return;
@@ -24,7 +36,19 @@ Page(Object.assign({}, nav, {
       this.setData({ rcOn: !!r.rcOn, tiers: (r.rcTiers || []).map(t => Object.assign({}, t)) });
       // 单点价以顾客端同一口径（pack.quote 按当前菜价算）展示，避免后台原价与顾客端不一致
       this.setData({ packs: (m.packs || []).map(p => Object.assign({}, p, { priceText: util.fmt(p.price), origText: util.fmt(pack.quote(m, p).orig || p.orig) })) });
+      this.loadBanners(m.banners || []);
     });
+  },
+  // 老数据可能没有 link / on 字段：按位置补默认跳转，后台显示与顾客端点击结果一致
+  loadBanners(list) {
+    const bs = list.slice()
+      .sort((a, b) => (a.sort || 0) - (b.sort || 0))
+      .map((b, i) => Object.assign({}, b, {
+        link: b.link || LINK_DEFAULT[i] || 'menu',
+        on: b.on !== false,
+        linkText: linkText(b.link || LINK_DEFAULT[i] || 'menu')
+      }));
+    this.setData({ banners: bs });
   },
   /* ---- 充值活动 ---- */
   togRc() { this.setData({ rcOn: !this.data.rcOn }, () => this.saveRc()); },
@@ -184,6 +208,91 @@ Page(Object.assign({}, nav, {
         this.setData({ pshow: false });
         this.load();
       });
+    });
+  },
+
+  /* ---- 首页轮播图（顾客端首页顶部大图） ---- */
+  bAdd() {
+    if (this.data.banners.length >= 5) { wx.showToast({ title: '最多 5 张轮播图', icon: 'none' }); return; }
+    const i = this.data.banners.length;
+    this.setData({ bidx: -1, bshow: true, bsheet: { cap: '', sub: '', img: '', link: LINK_DEFAULT[i] || 'menu', on: true } });
+  },
+  bEdit(e) {
+    const i = e.currentTarget.dataset.i;
+    const b = this.data.banners[i];
+    this.setData({ bidx: i, bshow: true, bsheet: { cap: b.cap || '', sub: b.sub || '', img: b.img || '', link: b.link || 'menu', on: b.on !== false } });
+  },
+  bClose() { this.setData({ bshow: false }); },
+  bF(e) {
+    const k = e.currentTarget.dataset.k;
+    this.setData({ bsheet: Object.assign({}, this.data.bsheet, { [k]: e.detail.value }) });
+  },
+  bLink(e) {
+    this.setData({ bsheet: Object.assign({}, this.data.bsheet, { link: e.currentTarget.dataset.k }) });
+  },
+  bTog() {
+    const s = this.data.bsheet;
+    this.setData({ bsheet: Object.assign({}, s, { on: !s.on }) });
+  },
+  bImg() {
+    util.pickAndUpload().then(fileID => {
+      this.setData({ bsheet: Object.assign({}, this.data.bsheet, { img: fileID }) });
+      wx.showToast({ title: '图片已上传', icon: 'success' });
+    }).catch(() => {});
+  },
+  bClearImg() {
+    this.setData({ bsheet: Object.assign({}, this.data.bsheet, { img: '' }) });
+  },
+  bSave() {
+    const s = this.data.bsheet;
+    if (!s) return;
+    if (!s.img) { wx.showToast({ title: '请先上传轮播图片', icon: 'none' }); return; }
+    const item = {
+      cap: String(s.cap || '').trim(), sub: String(s.sub || '').trim(),
+      img: String(s.img || '').trim(), link: s.link || 'menu', on: s.on !== false
+    };
+    const list = this.data.banners.map(b => ({ cap: b.cap || '', sub: b.sub || '', img: b.img || '', link: b.link || 'menu', on: b.on !== false }));
+    if (this.data.bidx >= 0) list[this.data.bidx] = item;
+    else list.push(item);
+    this.saveBanners(list, true);
+  },
+  bMove(e) {
+    const i = e.currentTarget.dataset.i, d = Number(e.currentTarget.dataset.d);
+    const list = this.data.banners.slice();
+    const j = i + d;
+    if (j < 0 || j >= list.length) return;
+    const t = list[i]; list[i] = list[j]; list[j] = t;
+    this.saveBanners(list.map(b => ({ cap: b.cap || '', sub: b.sub || '', img: b.img || '', link: b.link || 'menu', on: b.on !== false })), false);
+  },
+  bDel(e) {
+    const i = e.currentTarget.dataset.i;
+    const b = this.data.banners[i];
+    wx.showModal({
+      title: '删除轮播图',
+      content: '确定删除「' + (b.cap || '第' + (i + 1) + '张') + '」？删除后顾客端首页立即不再展示。',
+      confirmColor: '#e23a2e',
+      success: r => {
+        if (!r.confirm) return;
+        const list = this.data.banners.filter((x, idx) => idx !== i)
+          .map(x => ({ cap: x.cap || '', sub: x.sub || '', img: x.img || '', link: x.link || 'menu', on: x.on !== false }));
+        this.saveBanners(list, false);
+      }
+    });
+  },
+  /* 整组保存：轮播图的顺序 = 顾客端展示顺序，所以一律按当前列表全量提交 */
+  saveBanners(list, closeSheet) {
+    pwd.confirm(this, { title: '保存首页轮播图', desc: '营销设置需输入设置密码确认' }).then(p => {
+      if (!p) return;
+      api.call('menu.saveBanners', { items: list, pwdToken: p.token }).then(r => {
+        if (r && r.ok === false) {
+          if (r.pwdRequired) pwd.reset();
+          wx.showToast({ title: r.msg || '保存失败', icon: 'none', duration: 3000 });
+          return;
+        }
+        if (closeSheet) this.setData({ bshow: false });
+        wx.showToast({ title: '轮播图已保存', icon: 'success' });
+        this.load();
+      }).catch(() => wx.showToast({ title: '保存失败：请先重新部署云函数 api', icon: 'none', duration: 3000 }));
     });
   }
 }));

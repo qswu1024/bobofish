@@ -110,7 +110,7 @@ Page({
     const d = this.data;
     const subtotal = util.moneyFloor(cart.reduce((s, i) => s + i.price * i.qty, 0));
     const subNoPack = util.moneyFloor(cart.filter(i => i.cat !== '套餐').reduce((s, i) => s + i.price * i.qty, 0));
-    // 可用券：新人券（堂食/自取/外送各一张，按当前就餐方式过滤，领取后一个月内有效）
+    // 可用券：新人券（堂食/自提/外卖各一张，按当前就餐方式过滤，各自配置有效天数）
     //        + 会员限价券（周一/周三当日）；同一订单限用一张
     // 行文案一律写「本单实际抵多少」：券面额和实抵额可能不同（限价内一份 / 非套餐小计不足），
     // 以前只显示券面额，用户会以为「5元券只抵了4元」

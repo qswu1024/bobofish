@@ -1,27 +1,39 @@
 <view class="page">
   <view class="hero">
     <view class="h-t">邀请好友 · 双方有礼</view>
-    <view class="h-d" wx:if="{{newUserCoupon > 0}}">好友通过您的邀请码完成首单：好友得 {{newUserCoupon}} 元新人券 ×3（堂食 / 自取 / 外送 各一张，领取后 1 个月内有效），您得 {{inviterPoints}} 积分</view>
-    <view class="h-d" wx:else>好友通过您的邀请码完成首单：您得 {{inviterPoints}} 积分</view>
+    <view class="h-d" wx:if="{{nbText}}">好友通过您的邀请码 / 二维码完成首单：好友得新人券（{{nbText}}），您得 {{inviteReward}} 元余额</view>
+    <view class="h-d" wx:elif="{{inviteReward > 0}}">好友通过您的邀请码 / 二维码完成首单：您得 {{inviteReward}} 元余额</view>
+    <view class="h-d" wx:else>好友通过您的邀请码 / 二维码一起点餐</view>
+    <view class="h-s" wx:if="{{inviteReward > 0}}">{{nbTip}}</view>
     <view class="code-card">
       <view class="cc-label">我的邀请码</view>
       <view class="cc-code">{{code || '—'}}</view>
       <view class="cc-copy" bindtap="copy">复制邀请码</view>
+    </view>
+    <view class="qr-card">
+      <view class="qr-h">我的专属邀请二维码</view>
+      <image wx:if="{{qrPath}}" class="qr-img" src="{{qrPath}}" mode="aspectFit" bindtap="previewQr" />
+      <view wx:else class="qr-empty">{{qrBusy ? '正在生成…' : (qrTip || '点击下方按钮生成')}}</view>
+      <view class="qr-acts">
+        <view class="qr-btn" bindtap="genQr">{{qrPath ? '刷新二维码' : '生成邀请二维码'}}</view>
+        <view class="qr-btn primary" wx:if="{{qrPath}}" bindtap="saveQr">保存到相册</view>
+      </view>
     </view>
     <button class="share" open-type="share">立即邀请好友</button>
   </view>
 
   <view class="sec">
     <view class="sec-t">活动规则</view>
-    <view class="rule">1. 将邀请码或小程序分享给好友；</view>
-    <view class="rule">2. 好友通过您的链接进入并完成首单后奖励自动到账；</view>
-    <view class="rule">3. 同一手机号/设备仅可被邀请一次；</view>
-    <view class="rule">4. 邀请奖励为直接一层关系，好友再邀请他人与您无关。</view>
+    <view class="rule">1. 复制邀请码、分享小程序卡片，或把二维码发给好友；</view>
+    <view class="rule">2. 好友通过链接 / 扫码进入并绑定邀请关系后，首单可用新人券；</view>
+    <view class="rule">3. 好友首单变为「已完成」后，奖励自动到账余额（支付即发不算，取消 / 退款不返）；</view>
+    <view class="rule">4. 同一微信号、同一手机号仅可被邀请一次；</view>
+    <view class="rule">5. 邀请奖励为直接一层关系，好友再邀请他人与您无关。</view>
   </view>
 
   <view class="sec">
     <view class="sec-t">邀请记录（{{count}} 人）</view>
-    <view wx:if="{{records.length === 0}}" class="empty">还没有好友通过您的邀请下单</view>
+    <view wx:if="{{records.length === 0}}" class="empty">还没有好友完成首单</view>
     <view class="lg" wx:for="{{records}}" wx:key="index">
       <view class="lg-l">
         <view class="lg-r">{{item.name}}</view>
@@ -29,7 +41,7 @@
       </view>
       <view class="lg-right">
         <view class="lg-reward">{{item.reward}}</view>
-        <view class="lg-status">{{item.status}}</view>
+        <view class="lg-status">{{item.status === '待首单' ? '待好友首单完成' : item.status}}</view>
       </view>
     </view>
   </view>

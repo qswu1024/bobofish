@@ -2,10 +2,10 @@
   <!-- 广告轮播 -->
   <swiper class="banner" autoplay circular interval="3200" duration="450" bindchange="onBannerChange">
     <swiper-item wx:for="{{banners}}" wx:key="index">
-      <view class="bn-slide" data-cat="{{item.cap.indexOf('配菜柜')>-1?'配菜柜':'锅底'}}" bindtap="goMenu">
+      <view class="bn-slide" data-to="{{item.to}}" bindtap="onBannerTap">
         <image wx:if="{{item.img}}" src="{{item.img}}" mode="aspectFill" class="bn-img" />
         <view wx:else class="bn-img bn-ph">{{item.cap}}</view>
-        <view class="bn-cap">{{item.cap}}<text class="bn-sub">{{item.sub}}</text></view>
+        <view class="bn-cap" style="position: absolute; left: 0rpx; top: 277rpx; height: 114rpx; display: block; box-sizing: border-box">{{item.cap}}<text class="bn-sub">{{item.sub}}</text></view>
       </view>
     </swiper-item>
   </swiper>
