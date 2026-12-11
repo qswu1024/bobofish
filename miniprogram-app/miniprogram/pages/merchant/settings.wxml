@@ -71,6 +71,7 @@
       </view>
     </view>
     <view class="fr-note">新用户注册自动发放三类券各一张（每单限用一张、套餐不参与优惠），有效期从领取当天起算，只对新领取的券生效。面额填 0 = 该类停发；同一微信号只发一次，同一手机号也只算一次新人，换号重领会被手机号拦住。</view>
+    <view class="fr-note">🚫 新人券不可用日期：法定节假日（元旦/春节/清明/劳动节/端午/中秋/国庆，按国务院公布的放假调休整段算，含连休）、情人节（2/14）、圣诞节（12/25）。当天券不失效、照常计有效期，节后仍可用；会员券与会员折扣不受影响。</view>
     <view class="m-form-row"><text class="fr-label">邀请奖励（元）</text><input class="fr-input" type="digit" value="{{rules.inviteReward}}" data-k="inviteReward" bindinput="fRules" placeholder="如 5，填 0 停发" /></view>
     <view class="fr-note">好友通过邀请码/二维码完成首单（订单变为「已完成」）后，奖励以余额形式到账，可用于抵扣任意订单；不是支付就发，避免下单后取消/退款套利。原 100 积分奖励已取消。填 0 = 停发。</view>
   </view>

@@ -1,6 +1,7 @@
 // 我的优惠券：新人三类券（堂食/自提/外卖，各自金额与有效期）+ 会员周一/周三限价券
 const api = require('../../utils/api');
 const util = require('../../utils/util');
+const holidays = require('../../utils/holidays');
 
 Page({
   data: { list: [], empty: false, nbTip: '', mon: 3, wed: 5, discount: 88 },
@@ -20,16 +21,19 @@ Page({
       .join(' / ');
     const render = u => {
       const today = util.dateStr();
+      // 今天是法定节假日 / 情人节 / 圣诞节：新人券当天不可用（券还在，明天照用）
+      const hd = holidays.blockOf(today);
       const list = (u.couponList || []).map(c => {
-        // 状态：已使用 > 已过期 > 可用
+        // 状态：已使用 > 已过期 > 今日节假日不可用 > 可用
         let status = '可用', cls = 'ok';
         if (c.used) { status = '已使用'; cls = 'used'; }
         else if (c.wd > 0 && c.date && c.date < today) { status = '已过期'; cls = 'off'; }
         else if (c.wd === 0 && util.couponExpired(c, today)) { status = '已过期'; cls = 'off'; }
+        else if (c.wd === 0 && hd) { status = '今日不可用'; cls = 'off'; }
         let name, desc;
         if (c.wd === 0) {
           name = util.couponTitle(c) + ' ' + util.fmt(c.amt);
-          desc = '限' + util.scopeLabel(c.scope) + '订单使用 · 套餐不参与优惠（只抵非套餐商品）';
+          desc = '限' + util.scopeLabel(c.scope) + '订单使用 · 套餐不参与优惠（只抵非套餐商品） · 法定节假日、情人节、圣诞节不可用';
         } else {
           name = (c.wd === 1 ? '周一' : '周三') + '抵用券 ' + util.fmt(c.amt);
           desc = '限抵一份 ' + c.amt + ' 元及以内配菜/饮料 · 仅 ' + c.date + '（' + (c.wd === 1 ? '周一' : '周三') + '）可用';
@@ -44,6 +48,7 @@ Page({
       list.sort((a, b) => (order[a.cls] - order[b.cls]) || ((a.exp || a.date || '9999') < (b.exp || b.date || '9999') ? -1 : 1));
       this.setData({
         list, empty: !list.length, nbTip,
+        hdRule: holidays.RULE_TEXT,
         mon: r.mon || 3, wed: r.wed || 5, discount: r.discount || 88
       });
     };

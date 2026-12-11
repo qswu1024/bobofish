@@ -3,6 +3,7 @@ const api = require('../../utils/api');
 const util = require('../../utils/util');
 const pay = require('../../utils/pay');
 const table = require('../../utils/table');
+const holidays = require('../../utils/holidays');
 
 // 门店位置与配送范围（如实际坐标有偏差可在此微调）
 const STORE = { lat: 29.3565, lng: 105.9275, addr: '重庆市永川区中山路街道昌州大道东段789号', radius: 3000 };
@@ -115,11 +116,14 @@ Page({
     // 行文案一律写「本单实际抵多少」：券面额和实抵额可能不同（限价内一份 / 非套餐小计不足），
     // 以前只显示券面额，用户会以为「5元券只抵了4元」
     const today = util.dateStr();
+    // 新人券在法定节假日 / 情人节 / 圣诞节不可用（云端 order.create 同口径，这里直接不给选，免得白填单）
+    const hd = holidays.blockOf(today);
     const rows = [];
     (this.couponList || []).forEach(c => {
       if (c.used) return;
       if (c.wd === 0) {
         // 新人券分场景：外卖券只在外送单可用，堂食券/自取券同理；过期券直接不展示
+        if (hd) return;
         if (!util.couponFit(c, d.eatType) || util.couponExpired(c, today)) return;
         const off = util.moneyFloor(Math.min(c.amt, subNoPack));
         if (off > 0) rows.push({
@@ -176,14 +180,16 @@ Page({
     const nbAlive = (this.couponList || []).filter(c => !c.used && c.wd === 0 && !util.couponExpired(c, today));
     const nbOther = nbAlive.filter(c => !util.couponFit(c, d.eatType)).map(c => util.scopeLabel(c.scope));
     const tips = [];
+    // 今天撞上节假日：新人券整体不可用，先讲清楚，别让顾客以为券被吞了
+    if (hd && nbAlive.length) tips.push('今天是' + hd + '，新人券不可用（' + holidays.RULE_SCOPE + '）；会员券与会员折扣不受影响');
     // 套餐不参与任何优惠：整单都是套餐时券直接不可用，含套餐时券只抵非套餐部分，都要讲明白
     const hasPack = cart.some(it => it.cat === '套餐');
     const packOnly = cart.length > 0 && cart.every(it => it.cat === '套餐');
     const anyCoupon = (this.couponList || []).some(c => !c.used && !util.couponExpired(c, today)
-      && (c.wd === 0 ? util.couponFit(c, d.eatType) : (d.member && c.date === today)));
+      && (c.wd === 0 ? (!hd && util.couponFit(c, d.eatType)) : (d.member && c.date === today)));
     if (packOnly && anyCoupon) tips.push('本单仅含套餐，优惠券与会员折扣均不可用（套餐不参与优惠）');
     else if (hasPack) tips.push('套餐不参与优惠，券与会员折扣只作用于非套餐商品（本单 ' + util.fmt(subNoPack) + ' 元）');
-    if (!packOnly && nbAlive.length && !nbAlive.some(c => util.couponFit(c, d.eatType))) {
+    if (!hd && !packOnly && nbAlive.length && !nbAlive.some(c => util.couponFit(c, d.eatType))) {
       tips.push('新人券仅限' + nbOther.join('/') + '订单使用，当前为' + d.eatType + '订单');
     }
     if (d.member && !hasMemberToday) {

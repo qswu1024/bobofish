@@ -394,6 +394,44 @@ t('新人券用掉一张不影响另外两张', (() => {
   return list.find(c => c.id === 'nb_dine').used === true && list.filter(c => c.wd === 0 && !c.used).length >= 1;
 })());
 
+/* 新人券：法定节假日 / 情人节 / 圣诞节 不可用 */
+const holidays = require(path.join(ROOT, 'miniprogram/utils/holidays.js'));
+t('节假日日历：2026 春节按放假调休整段拦截（2/15–2/23，含调休连休）',
+  ['2026-02-15', '2026-02-17', '2026-02-22', '2026-02-23'].every(d => holidays.blockOf(d) === '春节')
+  && holidays.blockOf('2026-02-14') === '情人节' && holidays.blockOf('2026-02-24') === '',
+  holidays.blockOf('2026-02-23') + '/' + holidays.blockOf('2026-02-24'));
+t('节假日日历：2026 清明/劳动节/端午/中秋/国庆/元旦',
+  holidays.blockOf('2026-01-01') === '元旦' && holidays.blockOf('2026-04-04') === '清明节'
+  && holidays.blockOf('2026-05-05') === '劳动节' && holidays.blockOf('2026-06-19') === '端午节'
+  && holidays.blockOf('2026-09-27') === '中秋节' && holidays.blockOf('2026-10-07') === '国庆节');
+t('节假日日历：2027 春节从除夕（2/5）起算、到初八（2/13）止',
+  holidays.blockOf('2027-02-05') === '春节' && holidays.blockOf('2027-02-13') === '春节'
+  && holidays.blockOf('2027-02-04') === '' && holidays.blockOf('2027-02-14') === '情人节');
+t('节假日日历：情人节 / 圣诞节任何年份都拦', holidays.blockOf('2026-02-14') === '情人节'
+  && holidays.blockOf('2031-12-25') === '圣诞节' && holidays.blockOf('2026-12-24') === '');
+t('节假日日历：平常日子放行（不误伤工作日）',
+  holidays.blockOf('2026-12-10') === '' && holidays.blockOf('2026-03-10') === '' && holidays.blockOf('2026-06-18') === '');
+t('节假日日历：表外年份兜底（2028 除夕 1/25 ~ 初六 1/31）',
+  holidays.blockOf('2028-01-25') === '春节' && holidays.blockOf('2028-01-26') === '春节'
+  && holidays.blockOf('2028-01-24') === '' && holidays.blockOf('2028-10-01') === '国庆节');
+t('节假日日历：格式非法按放行处理（宁可放行也不误伤）',
+  holidays.blockOf('') === '' && holidays.blockOf('2026-2-3') === '' && holidays.blockOf(null) === '');
+t('节假日日历：小程序端与云函数两份文件内容完全一致',
+  fs.readFileSync(path.join(ROOT, 'miniprogram/utils/holidays.js'), 'utf8')
+  === fs.readFileSync(path.join(ROOT, 'cloudfunctions/api/holidays.js'), 'utf8'));
+t('演示层：节假日下单用新人券被拒（券不核销、节后照用）', (() => {
+  const bak = holidays.blockOf;
+  const nb = mock.db().user.couponList.find(c => c.id === 'nb_pick');
+  const bakUsed = nb.used;
+  holidays.blockOf = () => '春节';
+  nb.used = false;
+  const r0 = mh('order.create', { items: [{ cat: '锅底', name: '香辣啵啵鱼', qty: 1 }], type: '自提', usePoints: false, couponId: 'nb_pick', total: 19 });
+  const stillUsable = nb.used === false;
+  holidays.blockOf = bak;
+  nb.used = bakUsed;
+  return r0.ok === false && /春节/.test(r0.msg) && /新人券不可用/.test(r0.msg) && stillUsable;
+})());
+
 t('演示层：单场景填 0 只停发该场景（堂食0 / 自提10）', (() => {
   const d = mock.db();
   const bak = JSON.parse(JSON.stringify(d.rules));
@@ -1735,6 +1773,18 @@ t('云函数 init 建集合+写种子', r0.ok === true && (r0.created.length + r
     t('含套餐混合单：券只抵非套餐部分（油麦菜 2 元）', mixPack.ok === true && mixPack.total === 18.8, JSON.stringify(mixPack));
     const multiC = await call('order.create', { items: [{ cat: '锅底', name: '香辣啵啵鱼', qty: 1 }], type: '堂食', couponIds: ['nb_dine', 'nb_pick'] });
     t('一次只能使用一张优惠券（多张提交被拒）', multiC.ok === false && /一张/.test(multiC.msg), multiC.msg);
+    // 法定节假日 / 情人节 / 圣诞节：新人券不可用（云端兜底，前端不给选也绕不过去）
+    const cloudHol = require(path.join(ROOT, 'cloudfunctions/api/holidays.js'));
+    const bakBlock = cloudHol.blockOf;
+    cloudHol.blockOf = () => '圣诞节';
+    const hdOrder = await call('order.create', { items: [{ cat: '锅底', name: '香辣啵啵鱼', qty: 1 }], type: '堂食', couponId: 'nb_dine' });
+    cloudHol.blockOf = bakBlock;
+    t('云端拦截：节假日用新人券被拒（提示当天节日）',
+      hdOrder.ok === false && /圣诞节/.test(hdOrder.msg) && /新人券不可用/.test(hdOrder.msg), hdOrder.msg);
+    const hdOrder2 = await call('order.create', { items: [{ cat: '锅底', name: '香辣啵啵鱼', qty: 1 }], type: '堂食', couponId: 'nb_dine' });
+    t('云端放行：非节假日新人券照常抵用（19−8=11）', hdOrder2.ok === true && hdOrder2.total === 11, JSON.stringify(hdOrder2));
+    const hdOrder3 = await call('order.create', { items: [{ cat: '锅底', name: '香辣啵啵鱼', qty: 1 }], type: '堂食' });
+    t('节假日只拦券，不拦下单（不用券照常下单）', hdOrder3.ok === true && hdOrder3.total === 19, JSON.stringify(hdOrder3));
     // 会员：券后余额 88 折，单次最高减 5 元
     await call('user.buyMember');
     const memOrder = await call('order.create', { items: [{ cat: '锅底', name: '酸菜辣啵啵鱼', qty: 2 }, { cat: '配菜柜', name: '肥牛卷', zone: 10, qty: 1 }], type: '堂食', couponId: 'nb_dine' });

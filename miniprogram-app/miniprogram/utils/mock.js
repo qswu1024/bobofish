@@ -1,5 +1,6 @@
 // 演示模式数据层：未接入云开发时，用本地存储模拟全部业务
 const util = require('./util');
+const holidays = require('./holidays');
 const SEED = {
   store: { open: true, hours: '10:00 - 21:30', minOrder: 20, deliveryFee: 0, packBigFee: 2, packRiceFee: 1, phone: '13882709647', addr: 'HMC华茂中心 F1', notice: '今日鲜鱼已到店！霸王辣啵啵鱼第二份锅底半价，欢迎下单～' },
   rules: { earnPerYuan: 1, pointsPerYuan: 20, maxDeductRatio: 50, newUserCoupon: 10, nbDineAmt: 10, nbPickAmt: 10, nbDeliverAmt: 10, nbDineDays: 30, nbPickDays: 30, nbDeliverDays: 30, inviteReward: 5, discount: 88, maxOff: 5, fee: 8, mon: 3, wed: 5, rcOn: true, rcTiers: [{ r: 100, g: 6 }, { r: 200, g: 15 }, { r: 300, g: 25 }] },
@@ -396,6 +397,9 @@ function handle(action, data) {
           // 新人券分场景：堂食/自取/外送各一张，只在对应就餐方式可用；有效期按各自配置天数
           if (c.scope && c.scope !== data.type) return { ok: false, msg: '该券仅限' + c.scope + '订单使用' };
           if (c.exp && c.exp < todayStr()) return { ok: false, msg: '该新人券已过期（有效期至 ' + c.exp + '）' };
+          // 法定节假日 / 情人节 / 圣诞节：新人券不可用（与云端 order.create 同口径）
+          const hd = holidays.blockOf(todayStr());
+          if (hd) return { ok: false, msg: '今天是' + hd + '，新人券不可用（' + holidays.RULE_SCOPE + '）' };
           if (subNoPack <= 0) return { ok: false, msg: '套餐不参与优惠，优惠券不可用' };
           couponOff = Math.min(c.amt, subNoPack);
           couponName = '新人' + (c.scope === '外送' ? '外卖' : (c.scope || '')) + '券';

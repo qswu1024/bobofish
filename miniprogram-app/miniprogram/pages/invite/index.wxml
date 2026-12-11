@@ -25,7 +25,7 @@
   <view class="sec">
     <view class="sec-t">活动规则</view>
     <view class="rule">1. 复制邀请码、分享小程序卡片，或把二维码发给好友；</view>
-    <view class="rule">2. 好友通过链接 / 扫码进入并绑定邀请关系后，首单可用新人券；</view>
+    <view class="rule">2. 好友通过链接 / 扫码进入并绑定邀请关系后，首单可用新人券（法定节假日、情人节、圣诞节不可用）；</view>
     <view class="rule">3. 好友首单变为「已完成」后，奖励自动到账余额（支付即发不算，取消 / 退款不返）；</view>
     <view class="rule">4. 同一微信号、同一手机号仅可被邀请一次；</view>
     <view class="rule">5. 邀请奖励为直接一层关系，好友再邀请他人与您无关。</view>

@@ -1,7 +1,7 @@
 <view class="page">
   <view class="tip">
     <view class="tip-title">🎫 优惠券说明</view>
-    <view class="tip-row" wx:if="{{nbTip}}"><text class="tip-tag new">新人券</text><view class="tip-txt">新用户注册即送 <text class="em">{{nbTip}}</text>（每类各一张，限对应就餐方式使用，领取当天起算）；<text class="em">套餐不参与优惠</text>（券只抵非套餐商品；整单都是套餐时不可用），每单限用一张。同一微信号/手机号只发一次。</view></view>
+    <view class="tip-row" wx:if="{{nbTip}}"><text class="tip-tag new">新人券</text><view class="tip-txt">新用户注册即送 <text class="em">{{nbTip}}</text>（每类各一张，限对应就餐方式使用，领取当天起算）；<text class="em">{{hdRule}}</text>；<text class="em">套餐不参与优惠</text>（券只抵非套餐商品；整单都是套餐时不可用），每单限用一张。同一微信号/手机号只发一次。</view></view>
     <view class="tip-row"><text class="tip-tag mem">会员券</text><view class="tip-txt">会员生效日起一个月内，<text class="em">每周一发{{mon}}元券、每周三发{{wed}}元券</text>，仅限对应日期使用；限价抵一份{{mon}}元/{{wed}}元以内的配菜或饮料（自动抵最贵的一份），可与会员{{discount}}折同享，先抵扣后打折。</view></view>
     <view class="tip-row"><text class="tip-tag use">用 法</text><view class="tip-txt">结算时在「确认订单」页点「优惠券」选择即可，抵扣金额自动计算。</view></view>
   </view>

@@ -7,6 +7,7 @@ const _ = db.command;
 
 // ===== 支付：配置集中在 pay.js（ENABLED / MCH_ID / ENV_ID / CALLBACK_FN）=====
 const wxpay = require('./pay.js');
+const holidays = require('./holidays.js'); // 新人券节假日拦截（与 miniprogram/utils/holidays.js 同源）
 const PAY = wxpay.PAY;
 const PAY_TIMEOUT = PAY.TIMEOUT_MIN * 60 * 1000;
 
@@ -1326,6 +1327,9 @@ exports.main = async (event) => {
           // 新人券分场景：堂食/自取/外送各一张，只在对应就餐方式可用；有效期按各自配置天数
           if (c.scope && c.scope !== data.type) return { ok: false, msg: '该券仅限' + c.scope + '订单使用' };
           if (c.exp && c.exp < dateStrOf(new Date())) return { ok: false, msg: '该新人券已过期（有效期至 ' + c.exp + '）' };
+          // 法定节假日 / 情人节 / 圣诞节：新人券不可用（节假日客流高峰不做拉新让利）
+          const hd = holidays.blockOf(dateStrOf(new Date()));
+          if (hd) return { ok: false, msg: '今天是' + hd + '，新人券不可用（' + holidays.RULE_SCOPE + '）' };
           if (subNoPack <= 0) return { ok: false, msg: '套餐不参与优惠，优惠券不可用' };
           couponOff = Math.min(c.amt, subNoPack);
           couponName = '新人' + (c.scope === '外送' ? '外卖' : (c.scope || '')) + '券';
